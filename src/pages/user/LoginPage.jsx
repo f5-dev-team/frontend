@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 import {
   Button,
@@ -10,6 +10,9 @@ import {
 
 import Card from '../../components/Card';
 import Alert from '../../components/Alert';
+import { adminLogin, login } from '../../api';
+import useAuthStore from '../../store/useAuthStore';
+import { getErrorMessage } from '../../utils/format';
 
 // 장학금 판정 상태 안내 데이터
 const scholarshipStatuses = [
@@ -37,6 +40,10 @@ const scholarshipStatuses = [
 ];
 
 function LoginPage() {
+  const navigate = useNavigate();
+  const setSession = useAuthStore((state) => state.setSession);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
   // 로그인 입력값 관리
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -53,7 +60,7 @@ function LoginPage() {
   };
 
   // 로그인 입력값 검사
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
 
     clearMessages();
@@ -88,14 +95,25 @@ function LoginPage() {
       return;
     }
 
-    // TODO: 로그인 API 연동
-    // TODO: 로그인 응답 및 닉네임 처리
-    // TODO: 로그인 상태 유지 처리
-    // TODO: 로그인 성공 후 페이지 이동
-
-    setLoginNotice(
-      '입력 항목 검사가 완료되었습니다. 실제 로그인은 API 연동 후 가능합니다.'
-    );
+    // API-002 사용자 로그인 (Mock: dummy1@gachon.ac.kr / Test1234!)
+    // TODO: 로그인 상태 유지(isRemembered) 처리
+    setIsSubmitting(true);
+    try {
+      const session = await login({ email: normalizedEmail, password });
+      setSession(session);
+      navigate('/profile', { replace: true });
+    } catch (error) {
+      // 관리자 계정으로 이 화면에서 로그인한 경우 관리자 화면으로 보낸다.
+      try {
+        const adminSession = await adminLogin({ email: normalizedEmail, password });
+        setSession(adminSession);
+        navigate('/admin/notices', { replace: true });
+      } catch {
+        setLoginError(getErrorMessage(error, '로그인하지 못했습니다.'));
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -180,8 +198,9 @@ function LoginPage() {
             <Button
               type="submit"
               fullWidth
+              disabled={isSubmitting}
             >
-              로그인
+              {isSubmitting ? '로그인 중...' : '로그인'}
             </Button>
 
             {/* 하단 링크 */}

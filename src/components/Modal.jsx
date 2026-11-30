@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from 'react';
 import { Button } from './ui';
 
-export default function Modal({
+export function Modal({
   open = false,
   onClose,
   title = '안내',
@@ -177,3 +177,38 @@ export default function Modal({
     </div>
   );
 }
+
+// 확인/취소 두 버튼만 있는 간단한 확인창
+export function ConfirmModal({
+  open,
+  title = '확인',
+  message,
+  confirmLabel = '확인',
+  cancelLabel = '취소',
+  onConfirm,
+  onClose,
+  isLoading = false,
+}) {
+  return (
+    <Modal
+      open={open}
+      title={title}
+      onClose={onClose}
+      size="sm"
+      footer={
+        <div className="flex gap-2">
+          <Button variant="outline" fullWidth onClick={onClose}>
+            {cancelLabel}
+          </Button>
+          <Button fullWidth onClick={onConfirm} disabled={isLoading}>
+            {isLoading ? '처리 중...' : confirmLabel}
+          </Button>
+        </div>
+      }
+    >
+      {message}
+    </Modal>
+  );
+}
+
+export default Modal;

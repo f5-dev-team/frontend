@@ -14,6 +14,10 @@ const userLinks = [
     to: '/signup',
     label: '회원가입',
   },
+  {
+    to: '/admin/login',
+    label: '관리자',
+  },
 ];
 
 function UserLayout() {

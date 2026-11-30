@@ -1,13 +1,31 @@
-import { Link, Outlet } from 'react-router-dom';
+import { Link, Outlet, useNavigate } from 'react-router-dom';
 import Header from './Header';
+import useAuthStore from '../store/useAuthStore';
 
 function AdminLayout() {
+  const navigate = useNavigate();
+  const logout = useAuthStore((state) => state.logout);
+
+  const handleLogout = () => {
+    logout();
+    navigate('/admin/login', { replace: true });
+  };
+
   return (
     <div className="min-h-screen bg-slate-50">
       <Header
         title="장학핏 관리자"
         homePath="/admin/notices"
         variant="admin"
+        actions={
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="text-sm text-gray-500 hover:text-gray-700"
+          >
+            로그아웃
+          </button>
+        }
       />
 
       <div className="flex min-h-[calc(100vh-65px)]">
