@@ -149,32 +149,7 @@ export const scholarships = [
   },
 ];
 
-export const notifications = [
-  {
-    notificationId: 'n103',
-    type: 'ELIGIBLE_SCHOLARSHIP',
-    message: '자격조건을 충족한 장학금이 있습니다.',
-    scholarshipId: '1001',
-    analysisId: '5001',
-    createdAt: '2026-11-03T09:00:00+09:00',
-  },
-  {
-    notificationId: 'n102',
-    type: 'DEADLINE_APPROACHING',
-    message: '꿈드림 장학금 마감이 다가오고 있습니다.',
-    scholarshipId: '1002',
-    analysisId: null,
-    createdAt: '2026-11-02T09:00:00+09:00',
-  },
-  {
-    notificationId: 'n101',
-    type: 'NEW_SCHOLARSHIP',
-    message: '새로운 장학금 공고가 등록되었습니다.',
-    scholarshipId: '1003',
-    analysisId: null,
-    createdAt: '2026-11-01T09:00:00+09:00',
-  },
-];
+// 알림(API-011)은 mockAdapter가 공고·분석 결과로 만들어 준다.
 
 export const crawlRuns = [
   {
