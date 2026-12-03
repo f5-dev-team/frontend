@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import {
@@ -19,7 +19,7 @@ import {
   globalColleges,
   medicalColleges,
 } from '../../data/departments';
-import { saveStudentProfile } from '../../api';
+import { getStudentProfile, saveStudentProfile } from '../../api';
 import useAuthStore from '../../store/useAuthStore';
 import { getErrorMessage } from '../../utils/format';
 
@@ -374,6 +374,106 @@ function ProfilePage() {
   const [isSaving, setIsSaving] = useState(false);
   const navigate = useNavigate();
   const role = useAuthStore((state) => state.role);
+    const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+
+    const loadProfile = async () => {
+      setIsLoading(true);
+      setLoadError('');
+
+      try {
+        if (role !== 'USER') return;
+
+        const profile = await getStudentProfile();
+
+        if (!active) return;
+
+        if (!profile) {
+          setForm({ ...initialForm });
+          return;
+        }
+
+        const department = profile.department ?? '';
+
+        const college =
+          Object.keys(departmentsByCollege).find(
+            (name) =>
+              departmentsByCollege[name].includes(department)
+          ) ?? '';
+
+        const address = profile.residenceAddress ?? '';
+
+        const province =
+          Object.keys(regionOptions).find(
+            (name) => address.startsWith(`${name} `)
+          ) ?? '';
+
+        const district = province
+          ? address.slice(province.length).trim()
+          : '';
+
+        const enrollment =
+          Object.keys(ENROLLMENT_CODES).find(
+            (key) =>
+              ENROLLMENT_CODES[key] === profile.enrollmentStatus
+          ) ?? '';
+
+        const gender =
+          Object.keys(GENDER_CODES).find(
+            (key) => GENDER_CODES[key] === profile.gender
+          ) ?? '';
+
+        const toInputValue = (value) =>
+          value == null ? '' : String(value);
+
+        setForm({
+          ...initialForm,
+          college,
+          department: college ? department : '',
+          grade: toInputValue(profile.grade),
+          enrollment,
+          totalGpa: toInputValue(profile.cumulativeGpa),
+          totalScale: '4.5',
+          semesterGpa: toInputValue(profile.previousSemesterGpa),
+          semesterScale: '4.5',
+          income: toInputValue(profile.incomeBracket),
+          volunteerHours: toInputValue(profile.volunteerHours),
+          age: toInputValue(profile.age),
+          province,
+          district: regionOptions[province]?.includes(district)
+            ? district
+            : '',
+          gender,
+        });
+      } catch (error) {
+        if (!active) return;
+
+        if (error.response?.status === 404) {
+          setForm({ ...initialForm });
+        } else {
+          setLoadError(
+            getErrorMessage(
+              error,
+              '학생 정보를 불러오지 못했습니다.'
+            )
+          );
+        }
+      } finally {
+        if (active) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    loadProfile();
+
+    return () => {
+      active = false;
+    };
+  }, [role]);
 
   // 초기화 확인 모달 상태
   const [isResetModalOpen, setIsResetModalOpen] =
@@ -547,7 +647,41 @@ function ProfilePage() {
       setIsSaving(false);
     }
   };
+  if (isLoading || loadError) {
+    return (
+      <main className="min-h-screen bg-gray-100 px-4 py-10">
+        <div className="mx-auto max-w-6xl">
+          <Card padding="large">
+            <h1 className="text-2xl font-bold text-gray-900">
+              학생 정보
+            </h1>
 
+            {isLoading ? (
+              <p className="mt-4 text-gray-600">
+                학생 정보를 불러오는 중입니다.
+              </p>
+            ) : (
+              <>
+                <Alert
+                  type="error"
+                  message={loadError}
+                  className="mt-4"
+                />
+
+                <Button
+                  type="button"
+                  className="mt-4"
+                  onClick={() => window.location.reload()}
+                >
+                  다시 시도
+                </Button>
+              </>
+            )}
+          </Card>
+        </div>
+      </main>
+    );
+  }
   return (
     <main className="min-h-screen bg-gray-100 px-4 py-10 sm:px-6 lg:py-14">
       <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">

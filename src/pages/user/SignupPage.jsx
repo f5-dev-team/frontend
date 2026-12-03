@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 
 import {
@@ -11,6 +11,9 @@ import {
 import Card from '../../components/Card';
 import Alert from '../../components/Alert';
 import Modal from '../../components/Modal';
+
+import { registerUser } from '../../api';
+import { getErrorMessage } from '../../utils/format';
 
 // 약관 데이터
 const terms = [
@@ -77,6 +80,11 @@ function SignupPage() {
   const [signupError, setSignupError] = useState('');
   const [signupNotice, setSignupNotice] = useState('');
 
+  // 회원가입 요청 상태
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isSignupComplete, setIsSignupComplete] = useState(false);
+  const submittingRef = useRef(false);
+
   // 약관 모달 상태 관리
   const [activeTerm, setActiveTerm] = useState(null);
 
@@ -140,16 +148,20 @@ function SignupPage() {
       return;
     }
 
-    // TODO: 이메일 중복 확인 API 연동
-
+    // 별도의 이메일 중복 확인 API가 제공되기 전까지
+    // 회원가입 요청 시 중복 여부 확인
     setSignupNotice(
-      '이메일 중복 확인 기능은 API 연동 후 이용할 수 있습니다.'
+      '이메일 형식이 올바릅니다. 중복 여부는 가입 시 확인됩니다.'
     );
   };
 
-  // 회원가입 입력값 검사
-  const handleSubmit = (event) => {
+  // 회원가입 입력값 검사 및 API 요청
+  const handleSubmit = async (event) => {
     event.preventDefault();
+
+    if (submittingRef.current || isSignupComplete) {
+      return;
+    }
 
     clearMessages();
 
@@ -219,11 +231,44 @@ function SignupPage() {
       return;
     }
 
-    // TODO: 회원가입 API 연동
+    // 회원가입 API 연동
+    submittingRef.current = true;
+    setIsSubmitting(true);
 
-    setSignupNotice(
-      '입력 항목 검사가 완료되었습니다. 실제 회원가입은 API 연동 후 가능합니다.'
-    );
+    try {
+      // 현재 Mock API에서 확인된 요청 형식
+      // 닉네임 및 약관 동의 필드는 실제 API 명세 확인 후 추가
+      await registerUser({
+        email: normalizedEmail,
+        password,
+      });
+
+      setIsSignupComplete(true);
+
+      // 가입 성공 후 비밀번호 초기화
+      setPassword('');
+      setPasswordConfirm('');
+
+      setSignupNotice(
+        '회원가입이 완료되었습니다. 로그인 후 장학핏을 이용해 주세요.'
+      );
+    } catch (error) {
+      if (error?.response?.status === 409) {
+        setSignupError(
+          '이미 가입된 이메일입니다. 다른 이메일을 사용하거나 로그인해 주세요.'
+        );
+      } else {
+        setSignupError(
+          getErrorMessage(
+            error,
+            '회원가입에 실패했습니다. 다시 시도해 주세요.'
+          )
+        );
+      }
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -240,182 +285,227 @@ function SignupPage() {
             이메일로 가입하고, 학적 정보는 다음 단계에서 입력해요.
           </p>
 
-          <form
-            onSubmit={handleSubmit}
-            noValidate
-            className="mt-7 flex flex-col gap-5"
-          >
-
-            {/* 이메일 */}
-            <div className="min-w-0">
-              <FieldLabel
-                htmlFor="signup-email"
-                required
-                className="mb-2"
-              >
-                이메일
-              </FieldLabel>
-
-              <div className="flex min-w-0 items-start gap-2">
-                <Field
-                  id="signup-email"
-                  type="email"
-                  placeholder="student@gachon.ac.kr"
-                  autoComplete="email"
-                  required
-                  value={email}
-                  onChange={(event) => {
-                    setEmail(event.target.value);
-                    clearMessages();
-                  }}
-                  wrapperClassName="min-w-0 flex-1"
-                  aria-describedby="signup-email-guide"
-                />
-
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={handleDuplicateCheck}
-                  className="shrink-0 !px-3"
-                >
-                  중복 확인
-                </Button>
-              </div>
-
-              <p
-                id="signup-email-guide"
-                className="mt-2 text-xs leading-relaxed text-gray-600"
-              >
-                가천대학교 이메일(@gachon.ac.kr)만 사용할 수 있어요.
-              </p>
-            </div>
-
-            {/* 비밀번호 */}
-            <Field
-              id="signup-password"
-              label="비밀번호"
-              type="password"
-              placeholder="비밀번호를 입력하세요"
-              autoComplete="new-password"
-              required
-              value={password}
-              helperText="영문, 숫자, 특수문자를 포함해 8자 이상"
-              onChange={(event) => {
-                setPassword(event.target.value);
-                clearMessages();
-              }}
-            />
-
-            {/* 비밀번호 확인 */}
-            <Field
-              id="signup-password-confirm"
-              label="비밀번호 확인"
-              type="password"
-              placeholder="비밀번호를 다시 입력하세요"
-              autoComplete="new-password"
-              required
-              value={passwordConfirm}
-              onChange={(event) => {
-                setPasswordConfirm(event.target.value);
-                clearMessages();
-              }}
-            />
-
-            {/* 닉네임 */}
-            <Field
-              id="signup-nickname"
-              label="닉네임"
-              type="text"
-              placeholder="닉네임을 입력하세요"
-              autoComplete="nickname"
-              required
-              value={nickname}
-              helperText="공백 없이 2~20자로 입력해 주세요."
-              onChange={(event) => {
-                setNickname(event.target.value);
-                clearMessages();
-              }}
-            />
-
-            {/* 약관 동의 */}
-            <div className="rounded-xl border border-gray-400 bg-gray-100 p-4">
-
-              {/* 전체 동의 */}
-              <Checkbox
-                id="signup-all-agreement"
-                label="전체 동의"
-                checked={allAgreed}
-                onChange={(event) =>
-                  handleAllAgreement(event.target.checked)
-                }
-                className="border-b border-gray-300 pb-4 !font-bold !text-gray-900"
+          {isSignupComplete ? (
+            <div className="mt-7 flex flex-col gap-5">
+              <Alert
+                type="info"
+                message={signupNotice}
               />
 
-              {/* 개별 약관 동의 */}
-              <div className="mt-4 space-y-4">
-                {terms.map((term) => (
-                  <div
-                    key={term.id}
-                    className="flex items-center justify-between gap-2"
-                  >
-                    <Checkbox
-                      id={`signup-term-${term.id}`}
-                      label={term.label}
-                      checked={agreements[term.id]}
-                      onChange={(event) =>
-                        handleAgreement(
-                          term.id,
-                          event.target.checked
-                        )
-                      }
-                    />
+              <div className="rounded-xl border border-blue-200 bg-blue-50 p-5 text-center">
+                <p className="text-lg font-bold text-blue-900">
+                  회원가입 완료
+                </p>
 
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onClick={() => setActiveTerm(term)}
-                      className="shrink-0 !min-h-0 !rounded-none !p-0 !text-blue-700 underline hover:!bg-transparent hover:!text-blue-900"
-                      aria-label={`${term.label} 보기`}
-                    >
-                      보기
-                    </Button>
-                  </div>
-                ))}
+                <p className="mt-2 break-all text-sm text-blue-800">
+                  {email}
+                </p>
+
+                <p className="mt-3 text-sm text-gray-600">
+                  로그인 후 학생 정보를 입력하면
+                  맞춤 장학금 추천을 받을 수 있어요.
+                </p>
               </div>
-            </div>
 
-            {/* 오류 메시지 */}
-            <Alert
-              type="error"
-              message={signupError}
-            />
-
-            {/* 정상 입력 안내 */}
-            <Alert
-              type="info"
-              message={signupNotice}
-            />
-
-            {/* 가입 버튼 */}
-            <Button
-              type="submit"
-              fullWidth
-            >
-              가입하기
-            </Button>
-
-            {/* 로그인 이동 */}
-            <p className="text-center text-sm text-gray-600">
-              이미 계정이 있나요?{' '}
+              <Link to="/login">
+                <Button fullWidth>
+                  로그인하러 가기
+                </Button>
+              </Link>
 
               <Link
-                to="/login"
-                className="font-semibold text-blue-700 underline hover:text-blue-900"
+                to="/"
+                className="text-center text-sm font-semibold text-blue-700 underline hover:text-blue-900"
               >
-                로그인
+                홈으로 돌아가기
               </Link>
-            </p>
-          </form>
+            </div>
+          ) : (
+            <form
+              onSubmit={handleSubmit}
+              noValidate
+              className="mt-7 flex flex-col gap-5"
+            >
+
+              {/* 이메일 */}
+              <div className="min-w-0">
+                <FieldLabel
+                  htmlFor="signup-email"
+                  required
+                  className="mb-2"
+                >
+                  이메일
+                </FieldLabel>
+
+                <div className="flex min-w-0 items-start gap-2">
+                  <Field
+                    id="signup-email"
+                    type="email"
+                    placeholder="student@gachon.ac.kr"
+                    autoComplete="email"
+                    required
+                    disabled={isSubmitting}
+                    value={email}
+                    onChange={(event) => {
+                      setEmail(event.target.value);
+                      clearMessages();
+                    }}
+                    wrapperClassName="min-w-0 flex-1"
+                    aria-describedby="signup-email-guide"
+                  />
+
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={handleDuplicateCheck}
+                    disabled={isSubmitting}
+                    className="shrink-0 !px-3"
+                  >
+                    중복 확인
+                  </Button>
+                </div>
+
+                <p
+                  id="signup-email-guide"
+                  className="mt-2 text-xs leading-relaxed text-gray-600"
+                >
+                  가천대학교 이메일(@gachon.ac.kr)만 사용할 수 있어요.
+                </p>
+              </div>
+
+              {/* 비밀번호 */}
+              <Field
+                id="signup-password"
+                label="비밀번호"
+                type="password"
+                placeholder="비밀번호를 입력하세요"
+                autoComplete="new-password"
+                required
+                disabled={isSubmitting}
+                value={password}
+                helperText="영문, 숫자, 특수문자를 포함해 8자 이상"
+                onChange={(event) => {
+                  setPassword(event.target.value);
+                  clearMessages();
+                }}
+              />
+
+              {/* 비밀번호 확인 */}
+              <Field
+                id="signup-password-confirm"
+                label="비밀번호 확인"
+                type="password"
+                placeholder="비밀번호를 다시 입력하세요"
+                autoComplete="new-password"
+                required
+                disabled={isSubmitting}
+                value={passwordConfirm}
+                onChange={(event) => {
+                  setPasswordConfirm(event.target.value);
+                  clearMessages();
+                }}
+              />
+
+              {/* 닉네임 */}
+              <Field
+                id="signup-nickname"
+                label="닉네임"
+                type="text"
+                placeholder="닉네임을 입력하세요"
+                autoComplete="nickname"
+                required
+                disabled={isSubmitting}
+                value={nickname}
+                helperText="공백 없이 2~20자로 입력해 주세요."
+                onChange={(event) => {
+                  setNickname(event.target.value);
+                  clearMessages();
+                }}
+              />
+
+              {/* 약관 동의 */}
+              <div className="rounded-xl border border-gray-400 bg-gray-100 p-4">
+
+                {/* 전체 동의 */}
+                <Checkbox
+                  id="signup-all-agreement"
+                  label="전체 동의"
+                  checked={allAgreed}
+                  disabled={isSubmitting}
+                  onChange={(event) =>
+                    handleAllAgreement(event.target.checked)
+                  }
+                  className="border-b border-gray-300 pb-4 !font-bold !text-gray-900"
+                />
+
+                {/* 개별 약관 동의 */}
+                <div className="mt-4 space-y-4">
+                  {terms.map((term) => (
+                    <div
+                      key={term.id}
+                      className="flex items-center justify-between gap-2"
+                    >
+                      <Checkbox
+                        id={`signup-term-${term.id}`}
+                        label={term.label}
+                        checked={agreements[term.id]}
+                        disabled={isSubmitting}
+                        onChange={(event) =>
+                          handleAgreement(
+                            term.id,
+                            event.target.checked
+                          )
+                        }
+                      />
+
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() => setActiveTerm(term)}
+                        className="shrink-0 !min-h-0 !rounded-none !p-0 !text-blue-700 underline hover:!bg-transparent hover:!text-blue-900"
+                        aria-label={`${term.label} 보기`}
+                      >
+                        보기
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* 오류 메시지 */}
+              <Alert
+                type="error"
+                message={signupError}
+              />
+
+              {/* 정상 입력 안내 */}
+              <Alert
+                type="info"
+                message={signupNotice}
+              />
+
+              {/* 가입 버튼 */}
+              <Button
+                type="submit"
+                fullWidth
+                disabled={isSubmitting}
+              >
+                {isSubmitting ? '가입 처리 중...' : '가입하기'}
+              </Button>
+
+              {/* 로그인 이동 */}
+              <p className="text-center text-sm text-gray-600">
+                이미 계정이 있나요?{' '}
+
+                <Link
+                  to="/login"
+                  className="font-semibold text-blue-700 underline hover:text-blue-900"
+                >
+                  로그인
+                </Link>
+              </p>
+            </form>
+          )}
         </Card>
 
         {/* 오른쪽 안내 영역 */}
