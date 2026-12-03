@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 import {
   Button,
@@ -18,6 +19,13 @@ import {
   globalColleges,
   medicalColleges,
 } from '../../data/departments';
+import { saveStudentProfile } from '../../api';
+import useAuthStore from '../../store/useAuthStore';
+import { getErrorMessage } from '../../utils/format';
+
+// 화면 선택값 → API 값 (설계서 StudentProfile)
+const ENROLLMENT_CODES = { 재학: 'ENROLLED', 휴학: 'LEAVE_OF_ABSENCE', 졸업예정: 'EXPECTED_GRADUATION' };
+const GENDER_CODES = { 남성: 'MALE', 여성: 'FEMALE' };
 
 // 학생 정보 초기값
 const initialForm = {
@@ -363,6 +371,9 @@ function ProfilePage() {
   // 오류 및 안내 메시지 관리
   const [formError, setFormError] = useState('');
   const [formNotice, setFormNotice] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  const navigate = useNavigate();
+  const role = useAuthStore((state) => state.role);
 
   // 초기화 확인 모달 상태
   const [isResetModalOpen, setIsResetModalOpen] =
@@ -442,7 +453,7 @@ function ProfilePage() {
   };
 
   // 장학금 조회 전 입력값 검사
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
 
     clearMessages();
@@ -509,13 +520,32 @@ function ProfilePage() {
       return;
     }
 
-    // TODO: 학생 정보 저장 API 연동
-    // TODO: 장학금 분석 API 연동
-    // TODO: 분석 결과 화면 이동
+    if (role !== 'USER') {
+      setFormError('로그인 후 장학금을 조회할 수 있어요.');
+      return;
+    }
 
-    setFormNotice(
-      '입력 항목 검사가 완료되었습니다. 장학금 분석은 API 연동 후 이용할 수 있습니다.'
-    );
+    // API-004 학생 정보 저장 → 결과 화면에서 분석(API-005~007)
+    setIsSaving(true);
+    try {
+      await saveStudentProfile({
+        department: form.department,
+        grade: Number(form.grade),
+        enrollmentStatus: ENROLLMENT_CODES[form.enrollment] ?? null,
+        cumulativeGpa: Math.round(convertTo45(form.totalGpa, form.totalScale) * 100) / 100,
+        previousSemesterGpa: Math.round(convertTo45(form.semesterGpa, form.semesterScale) * 100) / 100,
+        incomeBracket: Number(form.income),
+        volunteerHours: Number(form.volunteerHours),
+        age: Number(form.age),
+        residenceAddress: `${form.province} ${form.district}`,
+        gender: GENDER_CODES[form.gender] ?? null,
+      });
+      navigate('/results');
+    } catch (error) {
+      setFormError(getErrorMessage(error, '학생 정보를 저장하지 못했습니다.'));
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -846,7 +876,7 @@ function ProfilePage() {
                 초기화
               </Button>
 
-              <Button type="submit">
+              <Button type="submit" loading={isSaving} loadingText="저장 중...">
                 장학금 조회하기
               </Button>
             </div>
@@ -923,7 +953,7 @@ function ProfilePage() {
 
             <p className="mt-3 text-sm leading-relaxed text-gray-700">
               입력한 정보는 장학금 자격 분석을 위한 정보예요.
-              현재 개발 단계에서는 서버에 저장되지 않아요.
+              로그인한 계정에 저장되고, 조회할 때마다 최신 정보로 다시 판정해요.
             </p>
           </Card>
         </aside>

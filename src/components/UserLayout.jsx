@@ -1,36 +1,71 @@
-import { Outlet } from 'react-router-dom';
+import { useState } from 'react';
+import { Outlet, useNavigate } from 'react-router-dom';
 import Header from './Header';
+import NotificationBell from './NotificationBell';
+import { ConfirmModal } from './Modal';
+import useAuthStore from '../store/useAuthStore';
 
-const userLinks = [
-  {
-    to: '/',
-    label: '홈',
-  },
-  {
-    to: '/login',
-    label: '로그인',
-  },
-  {
-    to: '/signup',
-    label: '회원가입',
-  },
-  {
-    to: '/admin/login',
-    label: '관리자',
-  },
+const guestLinks = [
+  { to: '/', label: '홈' },
+  { to: '/login', label: '로그인' },
+  { to: '/signup', label: '회원가입' },
+  { to: '/admin/login', label: '관리자' },
+];
+
+const memberLinks = [
+  { to: '/', label: '홈' },
+  { to: '/profile', label: '학생 정보' },
+  { to: '/results', label: '추천 결과' },
+  { to: '/notifications', label: '알림' },
 ];
 
 function UserLayout() {
+  const navigate = useNavigate();
+  const role = useAuthStore((state) => state.role);
+  const logout = useAuthStore((state) => state.logout);
+  const [isLogoutOpen, setIsLogoutOpen] = useState(false);
+
+  const isMember = role === 'USER';
+
+  const handleLogout = () => {
+    logout();
+    setIsLogoutOpen(false);
+    navigate('/', { replace: true });
+  };
+
   return (
     <div className="min-h-screen bg-slate-50">
       <Header
         title="장학핏"
         homePath="/"
         variant="user"
-        links={userLinks}
+        links={isMember ? memberLinks : guestLinks}
+        actions={
+          isMember && (
+            <>
+              <NotificationBell />
+              <button
+                type="button"
+                onClick={() => setIsLogoutOpen(true)}
+                className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100"
+              >
+                로그아웃
+              </button>
+            </>
+          )
+        }
       />
 
       <Outlet />
+
+      <ConfirmModal
+        open={isLogoutOpen}
+        title="로그아웃"
+        message="로그아웃할까요?"
+        confirmLabel="로그아웃"
+        onConfirm={handleLogout}
+        onClose={() => setIsLogoutOpen(false)}
+      />
     </div>
   );
 }

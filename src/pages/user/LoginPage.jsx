@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import {
   Button,
@@ -41,6 +41,7 @@ const scholarshipStatuses = [
 
 function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const setSession = useAuthStore((state) => state.setSession);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -101,7 +102,8 @@ function LoginPage() {
     try {
       const session = await login({ email: normalizedEmail, password });
       setSession(session);
-      navigate('/profile', { replace: true });
+      // 로그인이 필요한 화면에서 넘어왔으면 그 화면으로 돌아간다.
+      navigate(location.state?.from ?? '/profile', { replace: true });
     } catch (error) {
       // 관리자 계정으로 이 화면에서 로그인한 경우 관리자 화면으로 보낸다.
       try {

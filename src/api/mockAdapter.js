@@ -7,11 +7,15 @@ import * as seed from './mockData';
 const RESPONSE_DELAY_MS = 300;
 const QUEUED_MS = 1000;
 const RUNNING_MS = 2500;
+// 실제 서비스는 7일 정도가 적당하지만, 더미 공고로도 알림이 보이도록 넉넉하게 잡았다.
+const DEADLINE_NOTICE_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 const users = structuredClone(seed.users);
 const profiles = structuredClone(seed.profiles);
 const scholarships = structuredClone(seed.scholarships);
 const analyses = new Map();
+const userNotifications = new Map(); // userId → 판정 결과 알림 목록
 
 let nextUserId = 201;
 let nextAnalysisId = 5001;
@@ -323,6 +327,64 @@ const validateScholarshipPatch = (scholarship, body) => {
   return changes;
 };
 
+// 알림(API-011): 신규 공고·마감 임박은 공고 데이터에서 만들고, 판정 결과는 분석이 끝날 때 쌓는다.
+const buildScholarshipNotifications = (at) => {
+  const todayNine = Math.floor((at + 9 * 60 * 60 * 1000) / DAY_MS) * DAY_MS;
+  const noticeAt = Math.min(at, todayNine); // 오늘 오전 9시(한국 시간) 알림처럼 보이게
+  const result = [];
+
+  scholarships
+    .filter((item) => item.processingStatus === 'READY' && getPeriodStatus(item, at) !== 'CLOSED')
+    .forEach((item) => {
+      result.push({
+        notificationId: `new-${item.scholarshipId}`,
+        type: 'NEW_SCHOLARSHIP',
+        message: `새 장학금 공고가 올라왔어요: ${item.title}`,
+        scholarshipId: item.scholarshipId,
+        analysisId: null,
+        createdAt: item.collectedAt,
+      });
+
+      const end = Date.parse(item.applicationEndAt);
+      const toKoreaDay = (ms) => Math.floor((ms + 9 * 60 * 60 * 1000) / DAY_MS);
+      const daysLeft = toKoreaDay(end) - toKoreaDay(at); // 화면의 D-n과 같은 기준
+      if (getPeriodStatus(item, at) === 'OPEN' && daysLeft <= DEADLINE_NOTICE_DAYS) {
+        result.push({
+          notificationId: `deadline-${item.scholarshipId}-${item.applicationEndAt.slice(0, 10)}`,
+          type: 'DEADLINE_APPROACHING',
+          message: `${item.title} 마감 D-${daysLeft} (${Number(item.applicationEndAt.slice(5, 7))}월 ${Number(item.applicationEndAt.slice(8, 10))}일까지)`,
+          scholarshipId: item.scholarshipId,
+          analysisId: null,
+          createdAt: toKoreaIso(noticeAt),
+        });
+      }
+    });
+  return result;
+};
+
+const addResultNotification = (analysis) => {
+  if (analysis.isNotified) return;
+  analysis.isNotified = true;
+
+  const eligible = analysis.items.filter((item) => item.eligibilityStatus === 'ELIGIBLE');
+  const review = analysis.items.filter((item) => item.eligibilityStatus === 'NEEDS_REVIEW');
+  const message =
+    eligible.length > 0
+      ? `판정 완료: 지원 가능한 장학금이 ${eligible.length}개 있어요.`
+      : `판정 완료: 적격 장학금은 없고, 확인이 필요한 장학금이 ${review.length}개 있어요.`;
+
+  const list = userNotifications.get(analysis.userId) ?? [];
+  list.push({
+    notificationId: `result-${analysis.analysisId}`,
+    type: 'ELIGIBLE_SCHOLARSHIP',
+    message,
+    scholarshipId: eligible[0]?.scholarshipId ?? null,
+    analysisId: analysis.analysisId,
+    createdAt: toKoreaIso(analysis.createdMs + RUNNING_MS),
+  });
+  userNotifications.set(analysis.userId, list);
+};
+
 const handlers = {
   // API-001
   register: ({ body }) => {
@@ -433,6 +495,7 @@ const handlers = {
     const status = getAnalysisStatus(analysis);
     const totalCount = analysis.items.length;
     const isFinished = status === 'COMPLETED' || status === 'FAILED';
+    if (status === 'COMPLETED') addResultNotification(analysis);
 
     return {
       data: {
@@ -516,7 +579,13 @@ const handlers = {
   getDocument: ({ params }) => ({ data: toDocumentAccess(findScholarship(params[0]), params[1]) }),
 
   // API-011
-  getNotifications: ({ query }) => ({ data: paginate(seed.notifications, query) }),
+  getNotifications: ({ user, query }) => {
+    const items = [
+      ...(userNotifications.get(user.userId) ?? []),
+      ...buildScholarshipNotifications(Date.now()),
+    ].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    return { data: paginate(items, query) };
+  },
 
   // API-012
   adminLogin: ({ body }) => {

@@ -3,12 +3,14 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import UserLayout from './components/UserLayout';
 import AdminLayout from './components/AdminLayout';
 import RequireAdmin from './components/RequireAdmin';
+import RequireUser from './components/RequireUser';
 
 import HomePage from './pages/user/HomePage';
 import SignupPage from './pages/user/SignupPage';
 import LoginPage from './pages/user/LoginPage';
 import ProfilePage from './pages/user/ProfilePage';
 import ResultsPage from './pages/user/ResultsPage';
+import NotificationsPage from './pages/user/NotificationsPage';
 
 import AdminLoginPage from './pages/admin/AdminLoginPage';
 import AdminNoticesPage from './pages/admin/AdminNoticesPage';
@@ -25,7 +27,12 @@ function App() {
           <Route path="/signup" element={<SignupPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/profile" element={<ProfilePage />} />
-          <Route path="/results" element={<ResultsPage />} />
+
+          {/* 로그인한 사용자만 */}
+          <Route element={<RequireUser />}>
+            <Route path="/results" element={<ResultsPage />} />
+            <Route path="/notifications" element={<NotificationsPage />} />
+          </Route>
         </Route>
 
         {/* 관리자 로그인: 공통 레이아웃 적용 안 함 */}
