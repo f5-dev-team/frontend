@@ -9,7 +9,6 @@ const guestLinks = [
   { to: '/', label: '홈' },
   { to: '/login', label: '로그인' },
   { to: '/signup', label: '회원가입' },
-  { to: '/admin/login', label: '관리자' },
 ];
 
 const memberLinks = [
