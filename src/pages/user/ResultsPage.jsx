@@ -8,6 +8,7 @@ import { Link } from 'react-router-dom';
 import Card from '../../components/Card';
 import Alert from '../../components/Alert';
 import ScholarshipModal from '../../components/ScholarshipModal';
+import DocumentLink from '../../components/DocumentLink';
 import { Badge, Button } from '../../components/ui';
 
 import {
@@ -25,6 +26,7 @@ import {
   ELIGIBILITY,
   EXCLUSION_LABELS,
   PERIOD,
+  getConditionMessage,
   getDday,
 } from '../../utils/scholarship';
 
@@ -96,9 +98,9 @@ function ConditionRow({ condition, tone }) {
           ` · ${condition.gap}${condition.unit ?? ''} 차이`}
       </p>
 
-      {condition.reasonCode !== 'CONDITION_NOT_MET' && (
+      {getConditionMessage(condition) && (
         <p className="mt-0.5 text-xs">
-          {condition.message}
+          {getConditionMessage(condition)}
         </p>
       )}
     </li>
@@ -156,9 +158,17 @@ function Evidence({ analysisId, scholarshipId }) {
 
   return (
     <div className="space-y-2">
-      {state.data.items.map((item) => (
+      {state.data.message && (
+        <p className="text-xs text-gray-500">{state.data.message}</p>
+      )}
+
+      {state.data.items.length === 0 && !state.data.message && (
+        <p className="text-sm text-gray-500">제공할 수 있는 판정 근거가 없어요.</p>
+      )}
+
+      {state.data.items.map((item, index) => (
         <blockquote
-          key={item.conditionId}
+          key={`${item.conditionId}-${index}`}
           className="rounded-lg bg-gray-50 px-3 py-2 text-sm"
         >
           <p className="text-gray-800">
@@ -166,8 +176,17 @@ function Evidence({ analysisId, scholarshipId }) {
           </p>
 
           <p className="mt-1 text-xs text-gray-500">
-            {item.section} · {item.page}쪽 — {item.explanation}
+            {[item.section, item.page && `${item.page}쪽`].filter(Boolean).join(' · ')}
+            {item.explanation && ` — ${item.explanation}`}
           </p>
+
+          {item.documentId && (
+            <DocumentLink
+              scholarshipId={scholarshipId}
+              document={state.data.documents.find((doc) => doc.documentId === item.documentId)}
+              documentId={item.documentId}
+            />
+          )}
         </blockquote>
       ))}
     </div>

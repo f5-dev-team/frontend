@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import Modal from './Modal';
 import { Badge } from './ui';
+import DocumentLink from './DocumentLink';
 import { getScholarship } from '../api';
 import { formatDateTime, getErrorMessage } from '../utils/format';
 import { getDday } from '../utils/scholarship';
@@ -68,6 +69,21 @@ export default function ScholarshipModal({ scholarshipId, onClose }) {
                   </li>
                 ))}
               </ul>
+            </div>
+          )}
+
+          {scholarship.documents?.length > 0 && (
+            <div>
+              <p className="mb-1 font-semibold text-gray-900">첨부 원본</p>
+              <div className="flex flex-col">
+                {scholarship.documents.map((doc) => (
+                  <DocumentLink
+                    key={doc.documentId}
+                    scholarshipId={scholarship.scholarshipId}
+                    document={doc}
+                  />
+                ))}
+              </div>
             </div>
           )}
 

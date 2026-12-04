@@ -3,7 +3,22 @@ import api from './axiosInstance';
 // 화면에서는 axios를 직접 쓰지 않고 이 파일의 함수만 사용한다. (설계서 7.3)
 // 성공하면 응답의 data를 돌려주고, 실패하면 error.response.data에 RFC 9457 오류가 들어 있다.
 
-const unwrap = (response) => response.data.data;
+// 서버가 sourceUrl을 '<https://...>'처럼 꺾쇠로 감싸 보낼 때가 있어 앞뒤 < >를 뗀다.
+export const cleanUrl = (url) =>
+  typeof url === 'string' ? url.trim().replace(/^<\s*/, '').replace(/\s*>$/, '') : url;
+
+const cleanSourceUrls = (value) => {
+  if (Array.isArray(value)) return value.map(cleanSourceUrls);
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [
+      key,
+      key === 'sourceUrl' || key === 'downloadUrl' ? cleanUrl(item) : cleanSourceUrls(item),
+    ]),
+  );
+};
+
+const unwrap = (response) => cleanSourceUrls(response.data.data);
 
 // 사용자
 export const registerUser = (body) => api.post('/users', body).then(unwrap); // API-001
