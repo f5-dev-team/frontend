@@ -1,34 +1,140 @@
 // 장학금 판정·기간 상태를 화면 문구로 바꾸는 공통 함수
 
-// 자격 판정 (API-007 eligibilityStatus)
 export const ELIGIBILITY = {
-  ELIGIBLE: { label: '적격', badge: 'eligible', card: '!border-blue-400' },
-  NEEDS_REVIEW: { label: '확인 필요', badge: 'uncertain', card: '!border-gray-300' },
-  INELIGIBLE: { label: '부적격', badge: 'ineligible', card: '!border-orange-300' },
+  ELIGIBLE: {
+    label: '적격',
+    badge: 'eligible',
+    card: '!border-blue-400',
+  },
+  NEEDS_REVIEW: {
+    label: '확인 필요',
+    badge: 'uncertain',
+    card: '!border-gray-300',
+  },
+  INELIGIBLE: {
+    label: '부적격',
+    badge: 'ineligible',
+    card: '!border-orange-300',
+  },
 };
 
-// 신청 기간 상태 (applicationPeriodStatus)
 export const PERIOD = {
-  OPEN: { label: '모집중', badge: 'success' },
-  NOT_STARTED: { label: '모집 예정', badge: 'neutral' },
-  CLOSED: { label: '마감', badge: 'danger' },
-  UNKNOWN: { label: '기간 확인 필요', badge: 'warning' },
+  OPEN: {
+    label: '모집중',
+    badge: 'success',
+  },
+  NOT_STARTED: {
+    label: '모집 예정',
+    badge: 'neutral',
+  },
+  CLOSED: {
+    label: '마감',
+    badge: 'danger',
+  },
+  UNKNOWN: {
+    label: '기간 확인 필요',
+    badge: 'warning',
+  },
 };
 
-// 분석에서 빠진 공고 사유 (API-006 exclusions)
 export const EXCLUSION_LABELS = {
   DEADLINE_PASSED: '마감이 지난 공고',
   PROCESSING_PENDING: '아직 분석 준비 중인 공고',
   PROCESSING_FAILED: '공고 분석에 실패한 공고',
 };
 
+// 판정 사유별 사용자 안내 문구
+export const REASON_MESSAGES = {
+  CONDITION_NOT_MET:
+    '지원 자격조건을 충족하지 못했습니다.',
+
+  PROFILE_VALUE_MISSING:
+    '학생 정보에서 해당 항목을 추가로 입력해 주세요.',
+
+  UNSUPPORTED_RULE:
+    '공고의 자격조건을 확인해 주세요.',
+
+  REQUIREMENTS_INCOMPLETE:
+    '공고 원문의 비정형 자격조건 추가 확인이 필요합니다.',
+
+  // 기존 Mock API 호환
+  AMBIGUOUS_CONDITION:
+    '공고의 자격조건을 확인해 주세요.',
+};
+
+// 판정 사유에 따른 안내 문구 반환
+export const getReasonMessage = (condition) => {
+  if (!condition) return '';
+
+  if (condition.reasonCode === 'CONDITION_NOT_MET') {
+    return (
+      condition.message ||
+      REASON_MESSAGES.CONDITION_NOT_MET
+    );
+  }
+
+  return (
+    REASON_MESSAGES[condition.reasonCode] ||
+    condition.message ||
+    '공고의 자격조건을 확인해 주세요.'
+  );
+};
+
+// 백엔드 sourceUrl의 앞뒤 꺾쇠 및 공백 제거
+// HTTP, HTTPS 주소만 허용
+export const normalizeSourceUrl = (value) => {
+  if (typeof value !== 'string') {
+    return null;
+  }
+
+  const cleaned = value
+    .trim()
+    .replace(/^<+/, '')
+    .replace(/>+$/, '')
+    .trim();
+
+  if (!cleaned) return null;
+
+  try {
+    const url = new URL(cleaned);
+
+    if (
+      url.protocol !== 'http:' &&
+      url.protocol !== 'https:'
+    ) {
+      return null;
+    }
+
+    return url.href;
+  } catch {
+    return null;
+  }
+};
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// 마감일까지 남은 날짜 → 'D-3', 'D-Day', null(마감 지남·정보 없음)
-export const getDday = (iso, now = Date.now()) => {
+// 마감일까지 남은 날짜 계산
+export const getDday = (
+  iso,
+  now = Date.now()
+) => {
   if (!iso) return null;
-  const toKoreaDay = (ms) => Math.floor((ms + 9 * 60 * 60 * 1000) / DAY_MS);
-  const diff = toKoreaDay(Date.parse(iso)) - toKoreaDay(now);
-  if (Date.parse(iso) < now) return null;
-  return diff === 0 ? 'D-Day' : `D-${diff}`;
+
+  const end = Date.parse(iso);
+
+  if (!Number.isFinite(end) || end < now) {
+    return null;
+  }
+
+  const toKoreaDay = (ms) =>
+    Math.floor(
+      (ms + 9 * 60 * 60 * 1000) / DAY_MS
+    );
+
+  const diff =
+    toKoreaDay(end) - toKoreaDay(now);
+
+  return diff === 0
+    ? 'D-Day'
+    : `D-${diff}`;
 };

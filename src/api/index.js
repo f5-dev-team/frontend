@@ -1,40 +1,104 @@
 import api from './axiosInstance';
 
-// 화면에서는 axios를 직접 쓰지 않고 이 파일의 함수만 사용한다. (설계서 7.3)
-// 성공하면 응답의 data를 돌려주고, 실패하면 error.response.data에 RFC 9457 오류가 들어 있다.
-
+// API 성공 응답에서 data 추출
 const unwrap = (response) => response.data.data;
 
-// 사용자
-export const registerUser = (body) => api.post('/users', body).then(unwrap); // API-001
-export const login = (body) => api.post('/sessions', body).then(unwrap); // API-002
-export const getStudentProfile = () => api.get('/users/me/student-profile').then(unwrap); // API-003
-export const saveStudentProfile = (body) =>
-  api.put('/users/me/student-profile', body).then(unwrap); // API-004
-export const requestAnalysis = (profileVersion) =>
-  api.post('/analyses', { profileVersion }).then(unwrap); // API-005
-export const getAnalysis = (analysisId) => api.get(`/analyses/${analysisId}`).then(unwrap); // API-006
-export const getRecommendations = (analysisId, params) =>
-  api.get(`/analyses/${analysisId}/recommendations`, { params }).then(unwrap); // API-007
-export const getEvidence = (analysisId, scholarshipId) =>
-  api.get(`/analyses/${analysisId}/recommendations/${scholarshipId}/evidence`).then(unwrap); // API-008
-export const getScholarship = (scholarshipId) =>
-  api.get(`/scholarships/${scholarshipId}`).then(unwrap); // API-009
-export const getScholarshipDocument = (scholarshipId, documentId) =>
-  api.get(`/scholarships/${scholarshipId}/documents/${documentId}`).then(unwrap); // API-010
-export const getNotifications = (params) =>
-  api.get('/users/me/notifications', { params }).then(unwrap); // API-011
+// 사용자 API
 
-// 관리자
-export const adminLogin = (body) => api.post('/admin/sessions', body).then(unwrap); // API-012
+// 회원가입
+export const registerUser = (body) =>
+  api.post('/users', body).then(unwrap);
+
+// 이메일 중복 확인
+export const checkEmailAvailability = (email) =>
+  api.get('/users/email-availability', {
+    params: { email },
+  }).then(unwrap);
+
+// 로그인
+export const login = (body) =>
+  api.post('/sessions', body).then(unwrap);
+
+// 학생 정보 조회
+export const getStudentProfile = () =>
+  api.get('/users/me/student-profile').then(unwrap);
+
+// 학생 정보 저장
+export const saveStudentProfile = (body) =>
+  api.put('/users/me/student-profile', body).then(unwrap);
+
+// 장학금 분석 요청
+export const requestAnalysis = (profileVersion) =>
+  api.post('/analyses', { profileVersion }).then(unwrap);
+
+// 분석 상태 조회
+export const getAnalysis = (analysisId) =>
+  api.get(`/analyses/${analysisId}`).then(unwrap);
+
+// 추천 결과 조회
+export const getRecommendations = (analysisId, params) =>
+  api.get(`/analyses/${analysisId}/recommendations`, {
+    params,
+  }).then(unwrap);
+
+// 판정 근거 조회
+export const getEvidence = (analysisId, scholarshipId) =>
+  api.get(
+    `/analyses/${analysisId}/recommendations/${scholarshipId}/evidence`
+  ).then(unwrap);
+
+// 장학금 상세 조회
+export const getScholarship = (scholarshipId) =>
+  api.get(`/scholarships/${scholarshipId}`).then(unwrap);
+
+// 장학금 첨부파일 조회
+export const getScholarshipDocument = (scholarshipId, documentId) =>
+  api.get(
+    `/scholarships/${scholarshipId}/documents/${documentId}`
+  ).then(unwrap);
+
+// 알림 조회
+export const getNotifications = (params) =>
+  api.get('/users/me/notifications', {
+    params,
+  }).then(unwrap);
+
+
+// 관리자 API
+
+// 관리자 로그인
+export const adminLogin = (body) =>
+  api.post('/admin/sessions', body).then(unwrap);
+
+// 관리자 장학금 목록 조회
 export const getAdminScholarships = (params) =>
-  api.get('/admin/scholarships', { params }).then(unwrap); // API-013
+  api.get('/admin/scholarships', {
+    params,
+  }).then(unwrap);
+
+// 관리자 장학금 상세 조회
 export const getAdminScholarship = (scholarshipId) =>
-  api.get(`/admin/scholarships/${scholarshipId}`).then(unwrap); // API-014
+  api.get(`/admin/scholarships/${scholarshipId}`).then(unwrap);
+
+// 관리자 장학금 수정
 export const updateAdminScholarship = (scholarshipId, body) =>
-  api.patch(`/admin/scholarships/${scholarshipId}`, body).then(unwrap); // API-015
-export const getCrawlRuns = (params) => api.get('/admin/crawl-runs', { params }).then(unwrap); // API-016
+  api.patch(
+    `/admin/scholarships/${scholarshipId}`,
+    body
+  ).then(unwrap);
+
+// 크롤링 실행 목록 조회
+export const getCrawlRuns = (params) =>
+  api.get('/admin/crawl-runs', {
+    params,
+  }).then(unwrap);
+
+// 크롤링 실행 상세 조회
 export const getCrawlRun = (crawlRunId) =>
-  api.get(`/admin/crawl-runs/${crawlRunId}`).then(unwrap); // API-017
+  api.get(`/admin/crawl-runs/${crawlRunId}`).then(unwrap);
+
+// 관리자 장학금 첨부파일 조회
 export const getAdminScholarshipDocument = (scholarshipId, documentId) =>
-  api.get(`/admin/scholarships/${scholarshipId}/documents/${documentId}`).then(unwrap); // API-018
+  api.get(
+    `/admin/scholarships/${scholarshipId}/documents/${documentId}`
+  ).then(unwrap);

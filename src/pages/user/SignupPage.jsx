@@ -12,7 +12,11 @@ import Card from '../../components/Card';
 import Alert from '../../components/Alert';
 import Modal from '../../components/Modal';
 
-import { registerUser } from '../../api';
+import {
+  registerUser,
+  checkEmailAvailability,
+} from '../../api';
+
 import { getErrorMessage } from '../../utils/format';
 
 // 약관 데이터
@@ -52,7 +56,7 @@ const signupSteps = [
     number: '2',
     title: '학생 정보 입력',
     description:
-      '학과, 학년, 학점, 소득구간 등 10개 항목을 입력해요.',
+      '학과, 학년, 학점, 소득구간 등 학생 정보를 입력해요.',
   },
   {
     number: '3',
@@ -80,9 +84,17 @@ function SignupPage() {
   const [signupError, setSignupError] = useState('');
   const [signupNotice, setSignupNotice] = useState('');
 
+  // 이메일 중복 확인 상태
+  const [isCheckingEmail, setIsCheckingEmail] = useState(false);
+  const [checkedEmail, setCheckedEmail] = useState('');
+  const [emailAvailable, setEmailAvailable] = useState(null);
+
+  const checkingRef = useRef(false);
+
   // 회원가입 요청 상태
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSignupComplete, setIsSignupComplete] = useState(false);
+
   const submittingRef = useRef(false);
 
   // 약관 모달 상태 관리
@@ -98,6 +110,17 @@ function SignupPage() {
   const clearMessages = () => {
     setSignupError('');
     setSignupNotice('');
+  };
+
+  // 이메일 변경
+  const handleEmailChange = (event) => {
+    setEmail(event.target.value);
+
+    // 이메일 변경 시 이전 중복 확인 결과 초기화
+    setCheckedEmail('');
+    setEmailAvailable(null);
+
+    clearMessages();
   };
 
   // 전체 약관 동의
@@ -121,45 +144,97 @@ function SignupPage() {
     clearMessages();
   };
 
-  // 이메일 중복 확인
-  const handleDuplicateCheck = () => {
-    clearMessages();
-
-    const normalizedEmail = email.trim().toLowerCase();
-
-    setEmail(normalizedEmail);
-
+  // 이메일 형식 및 도메인 검사
+  const validateEmail = (normalizedEmail) => {
     if (!normalizedEmail) {
-      setSignupError('이메일을 입력해 주세요.');
-      return;
+      return '이메일을 입력해 주세요.';
     }
 
     const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     if (!emailPattern.test(normalizedEmail)) {
-      setSignupError('올바른 이메일 형식을 입력해 주세요.');
-      return;
+      return '올바른 이메일 형식을 입력해 주세요.';
     }
 
     if (normalizedEmail.split('@')[1] !== 'gachon.ac.kr') {
-      setSignupError(
-        '가천대학교 이메일(@gachon.ac.kr)만 사용할 수 있습니다.'
-      );
+      return '가천대학교 이메일(@gachon.ac.kr)만 사용할 수 있습니다.';
+    }
+
+    return '';
+  };
+
+  // 실제 이메일 중복 확인 API
+  const handleDuplicateCheck = async () => {
+    if (
+      checkingRef.current ||
+      submittingRef.current ||
+      isSignupComplete
+    ) {
       return;
     }
 
-    // 별도의 이메일 중복 확인 API가 제공되기 전까지
-    // 회원가입 요청 시 중복 여부 확인
-    setSignupNotice(
-      '이메일 형식이 올바릅니다. 중복 여부는 가입 시 확인됩니다.'
-    );
+    clearMessages();
+
+    const normalizedEmail = email.trim().toLowerCase();
+
+    setEmail(normalizedEmail);
+    setCheckedEmail('');
+    setEmailAvailable(null);
+
+    const validationError = validateEmail(normalizedEmail);
+
+    if (validationError) {
+      setSignupError(validationError);
+      return;
+    }
+
+    checkingRef.current = true;
+    setIsCheckingEmail(true);
+
+    try {
+      const result = await checkEmailAvailability(
+        normalizedEmail
+      );
+
+      if (typeof result?.available !== 'boolean') {
+        throw new Error('Invalid email availability response');
+      }
+
+      setCheckedEmail(normalizedEmail);
+      setEmailAvailable(result.available);
+
+      if (result.available) {
+        setSignupNotice('사용 가능한 이메일입니다.');
+      } else {
+        setSignupError(
+          '이미 가입된 이메일입니다. 다른 이메일을 사용하거나 로그인해 주세요.'
+        );
+      }
+    } catch (error) {
+      setCheckedEmail('');
+      setEmailAvailable(null);
+
+      setSignupError(
+        getErrorMessage(
+          error,
+          '이메일 중복 확인에 실패했습니다. 다시 시도해 주세요.'
+        )
+      );
+    } finally {
+      checkingRef.current = false;
+      setIsCheckingEmail(false);
+    }
   };
 
   // 회원가입 입력값 검사 및 API 요청
   const handleSubmit = async (event) => {
     event.preventDefault();
 
-    if (submittingRef.current || isSignupComplete) {
+    if (
+      submittingRef.current ||
+      checkingRef.current ||
+      isSignupComplete
+    ) {
       return;
     }
 
@@ -180,18 +255,21 @@ function SignupPage() {
       return;
     }
 
-    // 이메일 형식 검사
-    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    // 이메일 형식 및 도메인 검사
+    const validationError = validateEmail(normalizedEmail);
 
-    if (!emailPattern.test(normalizedEmail)) {
-      setSignupError('올바른 이메일 형식을 입력해 주세요.');
+    if (validationError) {
+      setSignupError(validationError);
       return;
     }
 
-    // 가천대학교 이메일 도메인 검사
-    if (normalizedEmail.split('@')[1] !== 'gachon.ac.kr') {
+    // 이미 중복된 것으로 확인된 이메일 차단
+    if (
+      checkedEmail === normalizedEmail &&
+      emailAvailable === false
+    ) {
       setSignupError(
-        '가천대학교 이메일(@gachon.ac.kr)만 사용할 수 있습니다.'
+        '이미 가입된 이메일입니다. 다른 이메일을 사용해 주세요.'
       );
       return;
     }
@@ -203,6 +281,17 @@ function SignupPage() {
     if (!passwordPattern.test(password)) {
       setSignupError(
         '비밀번호는 영문, 숫자, 특수문자를 포함해 8자 이상 입력해 주세요.'
+      );
+      return;
+    }
+
+    // 실제 API 비밀번호 최대 길이 검사
+    const passwordBytes = new TextEncoder()
+      .encode(password).length;
+
+    if (passwordBytes > 72) {
+      setSignupError(
+        '비밀번호는 UTF-8 기준 72바이트 이하로 입력해 주세요.'
       );
       return;
     }
@@ -231,16 +320,42 @@ function SignupPage() {
       return;
     }
 
-    // 회원가입 API 연동
+    // 실제 회원가입 API 연동
     submittingRef.current = true;
     setIsSubmitting(true);
 
     try {
-      // 현재 Mock API에서 확인된 요청 형식
-      // 닉네임 및 약관 동의 필드는 실제 API 명세 확인 후 추가
+      // 중복 확인을 하지 않았다면 가입 전에 자동 확인
+      if (
+        checkedEmail !== normalizedEmail ||
+        emailAvailable !== true
+      ) {
+        const availability =
+          await checkEmailAvailability(normalizedEmail);
+
+        if (typeof availability?.available !== 'boolean') {
+          throw new Error('Invalid email availability response');
+        }
+
+        setCheckedEmail(normalizedEmail);
+        setEmailAvailable(availability.available);
+
+        if (!availability.available) {
+          setSignupError(
+            '이미 가입된 이메일입니다. 다른 이메일을 사용하거나 로그인해 주세요.'
+          );
+          return;
+        }
+      }
+
+      // 실제 백엔드 API 명세에 맞는 요청 데이터
       await registerUser({
         email: normalizedEmail,
         password,
+        nickname,
+        serviceTermsAgreed: agreements.service,
+        privacyPolicyAgreed: agreements.privacy,
+        notificationAgreed: agreements.marketing,
       });
 
       setIsSignupComplete(true);
@@ -253,7 +368,16 @@ function SignupPage() {
         '회원가입이 완료되었습니다. 로그인 후 장학핏을 이용해 주세요.'
       );
     } catch (error) {
-      if (error?.response?.status === 409) {
+      const errorCode = error?.response?.data?.code;
+      const status = error?.response?.status;
+
+      if (
+        status === 409 &&
+        errorCode === 'EMAIL_ALREADY_EXISTS'
+      ) {
+        setCheckedEmail(normalizedEmail);
+        setEmailAvailable(false);
+
         setSignupError(
           '이미 가입된 이메일입니다. 다른 이메일을 사용하거나 로그인해 주세요.'
         );
@@ -344,12 +468,9 @@ function SignupPage() {
                     placeholder="student@gachon.ac.kr"
                     autoComplete="email"
                     required
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || isCheckingEmail}
                     value={email}
-                    onChange={(event) => {
-                      setEmail(event.target.value);
-                      clearMessages();
-                    }}
+                    onChange={handleEmailChange}
                     wrapperClassName="min-w-0 flex-1"
                     aria-describedby="signup-email-guide"
                   />
@@ -358,10 +479,12 @@ function SignupPage() {
                     type="button"
                     variant="secondary"
                     onClick={handleDuplicateCheck}
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || isCheckingEmail}
                     className="shrink-0 !px-3"
                   >
-                    중복 확인
+                    {isCheckingEmail
+                      ? '확인 중...'
+                      : '중복 확인'}
                   </Button>
                 </div>
 
@@ -371,6 +494,27 @@ function SignupPage() {
                 >
                   가천대학교 이메일(@gachon.ac.kr)만 사용할 수 있어요.
                 </p>
+
+                {/* 이메일 중복 확인 결과 */}
+                {checkedEmail === email.trim().toLowerCase() &&
+                  emailAvailable === true && (
+                    <p
+                      className="mt-2 text-xs font-semibold text-green-700"
+                      role="status"
+                    >
+                      사용 가능한 이메일입니다.
+                    </p>
+                  )}
+
+                {checkedEmail === email.trim().toLowerCase() &&
+                  emailAvailable === false && (
+                    <p
+                      className="mt-2 text-xs font-semibold text-red-600"
+                      role="status"
+                    >
+                      이미 가입된 이메일입니다.
+                    </p>
+                  )}
               </div>
 
               {/* 비밀번호 */}
@@ -488,9 +632,11 @@ function SignupPage() {
               <Button
                 type="submit"
                 fullWidth
-                disabled={isSubmitting}
+                disabled={isSubmitting || isCheckingEmail}
               >
-                {isSubmitting ? '가입 처리 중...' : '가입하기'}
+                {isSubmitting
+                  ? '가입 처리 중...'
+                  : '가입하기'}
               </Button>
 
               {/* 로그인 이동 */}

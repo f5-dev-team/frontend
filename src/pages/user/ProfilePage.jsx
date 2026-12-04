@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import {
@@ -15,148 +15,96 @@ import Alert from '../../components/Alert';
 import Modal from '../../components/Modal';
 
 import {
-  departmentsByCollege,
   globalColleges,
   medicalColleges,
+  allDepartments,
+  getDepartments,
+  getDepartmentByCode,
 } from '../../data/departments';
-import { getStudentProfile, saveStudentProfile } from '../../api';
+
+import {
+  provinces,
+  getDistricts,
+  getResidenceByCode,
+} from '../../data/residences';
+
+import {
+  getStudentProfile,
+  saveStudentProfile,
+} from '../../api';
+
 import useAuthStore from '../../store/useAuthStore';
 import { getErrorMessage } from '../../utils/format';
 
-// 화면 선택값 → API 값 (설계서 StudentProfile)
-const ENROLLMENT_CODES = { 재학: 'ENROLLED', 휴학: 'LEAVE_OF_ABSENCE', 졸업예정: 'EXPECTED_GRADUATION' };
-const GENDER_CODES = { 남성: 'MALE', 여성: 'FEMALE' };
-
-// 학생 정보 초기값
-const initialForm = {
-  college: '',
-  department: '',
-  grade: '',
-  enrollment: '',
-  totalGpa: '',
-  totalScale: '4.5',
-  semesterGpa: '',
-  semesterScale: '4.5',
-  income: '',
-  volunteerHours: '',
-  age: '',
-  province: '',
-  district: '',
-  gender: '',
-};
-
-// 지역별 시·군·구 데이터
-const regionOptions = {
-  서울특별시: [
-    '강남구', '강동구', '강북구', '강서구', '관악구',
-    '광진구', '구로구', '금천구', '노원구', '도봉구',
-    '동대문구', '동작구', '마포구', '서대문구', '서초구',
-    '성동구', '성북구', '송파구', '양천구', '영등포구',
-    '용산구', '은평구', '종로구', '중구', '중랑구',
-  ],
-
-  경기도: [
-    '고양시', '과천시', '광명시', '광주시', '구리시',
-    '군포시', '김포시', '남양주시', '동두천시', '부천시',
-    '성남시', '수원시', '시흥시', '안산시', '안성시',
-    '안양시', '양주시', '여주시', '오산시', '용인시',
-    '의왕시', '의정부시', '이천시', '파주시', '평택시',
-    '포천시', '하남시', '화성시', '가평군', '양평군',
-    '연천군',
-  ],
-
-  인천광역시: [
-    '강화군', '계양구', '남동구', '동구', '미추홀구',
-    '부평구', '서구', '연수구', '옹진군', '중구',
-  ],
-
-  부산광역시: [
-    '강서구', '금정구', '기장군', '남구', '동구',
-    '동래구', '부산진구', '북구', '사상구', '사하구',
-    '서구', '수영구', '연제구', '영도구', '중구',
-    '해운대구',
-  ],
-
-  대구광역시: [
-    '군위군', '남구', '달서구', '달성군', '동구',
-    '북구', '서구', '수성구', '중구',
-  ],
-
-  광주광역시: [
-    '광산구', '남구', '동구', '북구', '서구',
-  ],
-
-  대전광역시: [
-    '대덕구', '동구', '서구', '유성구', '중구',
-  ],
-
-  울산광역시: [
-    '남구', '동구', '북구', '울주군', '중구',
-  ],
-
-  세종특별자치시: [
-    '세종시',
-  ],
-
-  강원특별자치도: [
-    '강릉시', '동해시', '삼척시', '속초시', '원주시',
-    '춘천시', '태백시', '고성군', '양구군', '양양군',
-    '영월군', '인제군', '정선군', '철원군', '평창군',
-    '홍천군', '화천군', '횡성군',
-  ],
-
-  충청북도: [
-    '제천시', '청주시', '충주시', '괴산군', '단양군',
-    '보은군', '영동군', '옥천군', '음성군', '증평군',
-    '진천군',
-  ],
-
-  충청남도: [
-    '계룡시', '공주시', '논산시', '당진시', '보령시',
-    '서산시', '아산시', '천안시', '금산군', '부여군',
-    '서천군', '예산군', '청양군', '태안군', '홍성군',
-  ],
-
-  전북특별자치도: [
-    '군산시', '김제시', '남원시', '익산시', '전주시',
-    '정읍시', '고창군', '무주군', '부안군', '순창군',
-    '완주군', '임실군', '장수군', '진안군',
-  ],
-
-  전라남도: [
-    '광양시', '나주시', '목포시', '순천시', '여수시',
-    '강진군', '고흥군', '곡성군', '구례군', '담양군',
-    '무안군', '보성군', '신안군', '영광군', '영암군',
-    '완도군', '장성군', '장흥군', '진도군', '함평군',
-    '해남군', '화순군',
-  ],
-
-  경상북도: [
-    '경산시', '경주시', '구미시', '김천시', '문경시',
-    '상주시', '안동시', '영주시', '영천시', '포항시',
-    '고령군', '봉화군', '성주군', '영덕군', '영양군',
-    '예천군', '울릉군', '울진군', '의성군', '청도군',
-    '청송군', '칠곡군',
-  ],
-
-  경상남도: [
-    '거제시', '김해시', '밀양시', '사천시', '양산시',
-    '진주시', '창원시', '통영시', '거창군', '고성군',
-    '남해군', '산청군', '의령군', '창녕군', '하동군',
-    '함안군', '함양군', '합천군',
-  ],
-
-  제주특별자치도: [
-    '서귀포시', '제주시',
-  ],
-};
-
-// 문자열 배열을 Select 옵션 형식으로 변환
+// 문자열 배열을 Select 옵션으로 변환
 const toOptions = (items) =>
   items.map((item) => ({
     value: item,
     label: item,
   }));
+
+// API 코드와 화면 표시명
+const enrollmentOptions = [
+  { value: 'ENROLLED', label: '재학' },
+  { value: 'ON_LEAVE', label: '휴학' },
+  { value: 'GRADUATED', label: '졸업' },
+  { value: 'OTHER', label: '기타' },
+];
+
+const genderOptions = [
+  { value: 'MALE', label: '남성' },
+  { value: 'FEMALE', label: '여성' },
+  { value: '', label: '미입력' },
+];
+
+const incomeStatusOptions = [
+  { value: 'CALCULATED', label: '산정 완료' },
+  { value: 'NOT_CALCULATED', label: '미산정' },
+  { value: 'UNKNOWN', label: '모름' },
+];
+
+const specialEligibilityOptions = [
+  {
+    value: 'BASIC_LIVELIHOOD',
+    label: '기초생활수급자',
+  },
+  {
+    value: 'NEAR_POOR',
+    label: '차상위계층',
+  },
+  {
+    value: 'NONE',
+    label: '해당 없음',
+  },
+  {
+    value: 'UNKNOWN',
+    label: '모름',
+  },
+];
+
+const residenceStatusOptions = [
+  {
+    value: 'REGISTERED',
+    label: '주민등록 되어 있음',
+  },
+  {
+    value: 'NOT_REGISTERED',
+    label: '주민등록 되어 있지 않음',
+  },
+  {
+    value: 'UNKNOWN',
+    label: '모름',
+  },
+];
+
+const semesterOptions = [
+  { value: '1', label: '1학기' },
+  { value: '2', label: '2학기' },
+];
+
+const scaleOptions = toOptions(['4.5', '4.3']);
+
+const provinceOptions = toOptions(provinces);
 
 // 캠퍼스별 대학 목록
 const collegeGroups = [
@@ -170,46 +118,46 @@ const collegeGroups = [
   },
 ];
 
-// 학년 선택 목록
-const gradeOptions = [1, 2, 3, 4].map((grade) => ({
-  value: String(grade),
-  label: `${grade}학년`,
-}));
-
-// 학적 상태 선택 목록
-const enrollmentOptions = toOptions([
-  '재학',
-  '휴학',
-  '졸업예정',
-]);
-
-// 학점 만점 선택 목록
-const scaleOptions = toOptions([
-  '4.5',
-  '4.3',
-]);
-
-// 소득구간 선택 목록
-const incomeOptions = Array.from(
-  { length: 10 },
-  (_, index) => ({
-    value: String(index + 1),
-    label: `${index + 1}구간`,
-  })
+// 등록된 학과 중 확인된 최대 학년
+const maximumKnownGrade = Math.max(
+  4,
+  ...allDepartments
+    .map((item) => item.maxGrade)
+    .filter((value) => Number.isInteger(value))
 );
 
-// 성별 선택 목록
-const genderOptions = toOptions([
-  '남성',
-  '여성',
-]);
+// 학생 정보 초기값
+const initialForm = {
+  college: '',
+  departmentCode: '',
+  grade: '',
+  enrollmentStatus: '',
 
-// 시·도 선택 목록
-const provinceOptions = toOptions(
-  Object.keys(regionOptions)
-);
+  totalGpa: '',
+  totalScale: '4.5',
 
-// 장학금 판정 상태 안내 데이터
+  semesterGpa: '',
+  semesterScale: '4.5',
+
+  incomeStatus: '',
+  incomeYear: '',
+  incomeSemester: '',
+  incomeBracket: '',
+
+  specialEligibility: '',
+
+  volunteerHours: '',
+
+  birthDate: '',
+
+  residenceStatus: '',
+  province: '',
+  residenceCode: '',
+
+  gender: '',
+};
+
+// 장학금 판정 상태 안내
 const scholarshipStatuses = [
   {
     label: '적격',
@@ -234,39 +182,33 @@ const scholarshipStatuses = [
   },
 ];
 
+// null 값을 입력 가능한 문자열로 변환
+const toInputValue = (value) =>
+  value == null ? '' : String(value);
+
+// 빈 문자열을 null로 변환
+const nullableString = (value) =>
+  String(value).trim() === ''
+    ? null
+    : String(value).trim();
+
+// 빈 문자열을 null 또는 숫자로 변환
+const nullableNumber = (value) =>
+  String(value).trim() === ''
+    ? null
+    : Number(value);
+
 // 학점 범위 검사
 function validateGpa(value, scale) {
+  if (value === '') return true;
+
   const number = Number(value);
   const maximum = Number(scale);
 
   return (
-    value.trim() !== '' &&
     Number.isFinite(number) &&
     number >= 0 &&
     number <= maximum
-  );
-}
-
-// 봉사시간 검사: 0 이상의 정수
-function validateVolunteerHours(value) {
-  const number = Number(value);
-
-  return (
-    value.trim() !== '' &&
-    Number.isInteger(number) &&
-    number >= 0
-  );
-}
-
-// 나이 검사: 1~120세의 정수
-function validateAge(value) {
-  const number = Number(value);
-
-  return (
-    value.trim() !== '' &&
-    Number.isInteger(number) &&
-    number >= 1 &&
-    number <= 120
   );
 }
 
@@ -275,7 +217,277 @@ function convertTo45(value, scale) {
   return (Number(value) / Number(scale)) * 4.5;
 }
 
-// 전체 학점 및 직전 학기 학점 공통 입력 컴포넌트
+// 학점 API 전송값 생성
+function toApiGpa(value, scale) {
+  if (value === '') return null;
+
+  return Math.round(
+    convertTo45(value, scale) * 100
+  ) / 100;
+}
+
+// 0 이상의 정수 검사
+function validateNonNegativeInteger(value) {
+  if (value === '') return true;
+
+  const number = Number(value);
+
+  return (
+    Number.isSafeInteger(number) &&
+    number >= 0
+  );
+}
+
+// 오늘 날짜를 yyyy-MM-dd 형식으로 반환
+function getToday() {
+  const now = new Date();
+
+  const year = now.getFullYear();
+  const month = String(
+    now.getMonth() + 1
+  ).padStart(2, '0');
+
+  const day = String(
+    now.getDate()
+  ).padStart(2, '0');
+
+  return `${year}-${month}-${day}`;
+}
+
+// 생년월일 검사
+function validateBirthDate(value) {
+  if (value === '') return true;
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+
+  const date = new Date(`${value}T00:00:00Z`);
+
+  return (
+    Number.isFinite(date.getTime()) &&
+    date.toISOString().slice(0, 10) === value &&
+    value >= '0001-01-01' &&
+    value <= getToday()
+  );
+}
+
+// 연도에 따른 소득구간 체계
+function getIncomeScale(year) {
+  if (
+    year === '' ||
+    !Number.isInteger(Number(year)) ||
+    Number(year) < 1
+  ) {
+    return null;
+  }
+
+  return Number(year) >= 2027
+    ? 'FIVE_GROUPS'
+    : 'TEN_BRACKETS';
+}
+
+// 연도에 따른 소득구간 선택지
+function getIncomeBracketOptions(year) {
+  const scale = getIncomeScale(year);
+
+  if (scale === 'FIVE_GROUPS') {
+    return ['가', '나', '다', '라', '마'].map(
+      (item) => ({
+        value: item,
+        label: `${item}구간`,
+      })
+    );
+  }
+
+  if (scale === 'TEN_BRACKETS') {
+    return Array.from(
+      { length: 10 },
+      (_, index) => ({
+        value: String(index + 1),
+        label: `${index + 1}구간`,
+      })
+    );
+  }
+
+  return [];
+}
+
+// 봉사시간을 분 단위로 변환
+function getTotalVolunteerMinutes(form) {
+  if (form.volunteerHours === '') {
+    return null;
+  }
+
+  return Math.round(
+    Number(form.volunteerHours) * 60
+  );
+}
+
+// 소득구간 API 객체 생성
+function buildIncomeAssessment(form) {
+  if (!form.incomeStatus) {
+    return null;
+  }
+
+  const calculated =
+    form.incomeStatus === 'CALCULATED';
+
+  return {
+    status: form.incomeStatus,
+    year: nullableNumber(form.incomeYear),
+    semester: nullableNumber(form.incomeSemester),
+    scale: calculated
+      ? getIncomeScale(form.incomeYear)
+      : null,
+    bracket: calculated
+      ? nullableString(form.incomeBracket)
+      : null,
+  };
+}
+
+// 거주지 API 객체 생성
+function buildResidence(form) {
+  if (!form.residenceStatus) {
+    return null;
+  }
+
+  if (form.residenceStatus !== 'REGISTERED') {
+    return {
+      status: form.residenceStatus,
+      sidoCode: null,
+      sigunguCode: null,
+    };
+  }
+
+  return {
+    status: 'REGISTERED',
+    sidoCode: form.residenceCode.slice(0, 2),
+    sigunguCode: form.residenceCode,
+  };
+}
+
+// 학생 프로필 API 요청 데이터 생성
+function buildProfilePayload(form) {
+  return {
+    departmentCode: nullableString(
+      form.departmentCode
+    ),
+
+    grade: nullableNumber(form.grade),
+
+    enrollmentStatus: nullableString(
+      form.enrollmentStatus
+    ),
+
+    cumulativeGpa: toApiGpa(
+      form.totalGpa,
+      form.totalScale
+    ),
+
+    previousSemesterGpa: toApiGpa(
+      form.semesterGpa,
+      form.semesterScale
+    ),
+
+    incomeAssessment: buildIncomeAssessment(form),
+
+    specialEligibility: nullableString(
+      form.specialEligibility
+    ),
+
+    volunteerMinutes: getTotalVolunteerMinutes(form),
+
+    birthDate: nullableString(form.birthDate),
+
+    residence: buildResidence(form),
+
+    gender: nullableString(form.gender),
+  };
+}
+
+// 서버 프로필을 화면 입력값으로 변환
+function profileToForm(profile) {
+  if (!profile) {
+    return { ...initialForm };
+  }
+
+  const department = getDepartmentByCode(
+    profile.departmentCode
+  );
+
+  const residence = getResidenceByCode(
+    profile.residence?.sigunguCode
+  );
+
+  const volunteerMinutes =
+    profile.volunteerMinutes;
+
+  return {
+    ...initialForm,
+
+    college: department?.college ?? '',
+
+    departmentCode:
+      profile.departmentCode ?? '',
+
+    grade: toInputValue(profile.grade),
+
+    enrollmentStatus:
+      profile.enrollmentStatus ?? '',
+
+    totalGpa: toInputValue(
+      profile.cumulativeGpa
+    ),
+
+    totalScale: '4.5',
+
+    semesterGpa: toInputValue(
+      profile.previousSemesterGpa
+    ),
+
+    semesterScale: '4.5',
+
+    incomeStatus:
+      profile.incomeAssessment?.status ?? '',
+
+    incomeYear: toInputValue(
+      profile.incomeAssessment?.year
+    ),
+
+    incomeSemester: toInputValue(
+      profile.incomeAssessment?.semester
+    ),
+
+    incomeBracket: toInputValue(
+      profile.incomeAssessment?.bracket
+    ),
+
+    specialEligibility:
+      profile.specialEligibility ?? '',
+
+    volunteerHours:
+      volunteerMinutes == null
+        ? ''
+        : String(
+            Number((volunteerMinutes / 60).toFixed(6))
+          ),
+
+    birthDate: profile.birthDate ?? '',
+
+    residenceStatus:
+      profile.residence?.status ?? '',
+
+    province: residence?.province ?? '',
+
+    residenceCode:
+      profile.residence?.sigunguCode ?? '',
+
+    gender: profile.gender ?? '',
+  };
+}
+
+// 학점 공통 입력 컴포넌트
 function GpaField({
   id,
   label,
@@ -285,15 +497,12 @@ function GpaField({
   onValueChange,
   onScaleChange,
 }) {
-  const invalid =
-    value !== '' &&
-    !validateGpa(value, scale);
+  const invalid = !validateGpa(value, scale);
 
   return (
     <div className="min-w-0">
       <FieldLabel
         htmlFor={id}
-        required
         className="mb-2"
       >
         {label}
@@ -307,7 +516,6 @@ function GpaField({
           min="0"
           max={scale}
           placeholder={placeholder}
-          required
           value={value}
           aria-invalid={invalid}
           aria-describedby={
@@ -365,24 +573,39 @@ function GpaField({
 }
 
 function ProfilePage() {
-  // 학생 정보 입력값 관리
-  const [form, setForm] = useState(initialForm);
-
-  // 오류 및 안내 메시지 관리
-  const [formError, setFormError] = useState('');
-  const [formNotice, setFormNotice] = useState('');
-  const [isSaving, setIsSaving] = useState(false);
   const navigate = useNavigate();
-  const role = useAuthStore((state) => state.role);
-    const [isLoading, setIsLoading] = useState(true);
+
+  const role = useAuthStore(
+    (state) => state.role
+  );
+
+  const userId = useAuthStore(
+    (state) => state.userId
+  );
+
+  const [form, setForm] = useState({
+    ...initialForm,
+  });
+
+  const [formError, setFormError] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
 
+  const [isResetModalOpen, setIsResetModalOpen] =
+    useState(false);
+
+  const savingRef = useRef(false);
+
+  // 저장된 학생 정보 불러오기
   useEffect(() => {
     let active = true;
 
     const loadProfile = async () => {
       setIsLoading(true);
       setLoadError('');
+      setFormError('');
+      setForm({ ...initialForm });
 
       try {
         if (role !== 'USER') return;
@@ -391,63 +614,7 @@ function ProfilePage() {
 
         if (!active) return;
 
-        if (!profile) {
-          setForm({ ...initialForm });
-          return;
-        }
-
-        const department = profile.department ?? '';
-
-        const college =
-          Object.keys(departmentsByCollege).find(
-            (name) =>
-              departmentsByCollege[name].includes(department)
-          ) ?? '';
-
-        const address = profile.residenceAddress ?? '';
-
-        const province =
-          Object.keys(regionOptions).find(
-            (name) => address.startsWith(`${name} `)
-          ) ?? '';
-
-        const district = province
-          ? address.slice(province.length).trim()
-          : '';
-
-        const enrollment =
-          Object.keys(ENROLLMENT_CODES).find(
-            (key) =>
-              ENROLLMENT_CODES[key] === profile.enrollmentStatus
-          ) ?? '';
-
-        const gender =
-          Object.keys(GENDER_CODES).find(
-            (key) => GENDER_CODES[key] === profile.gender
-          ) ?? '';
-
-        const toInputValue = (value) =>
-          value == null ? '' : String(value);
-
-        setForm({
-          ...initialForm,
-          college,
-          department: college ? department : '',
-          grade: toInputValue(profile.grade),
-          enrollment,
-          totalGpa: toInputValue(profile.cumulativeGpa),
-          totalScale: '4.5',
-          semesterGpa: toInputValue(profile.previousSemesterGpa),
-          semesterScale: '4.5',
-          income: toInputValue(profile.incomeBracket),
-          volunteerHours: toInputValue(profile.volunteerHours),
-          age: toInputValue(profile.age),
-          province,
-          district: regionOptions[province]?.includes(district)
-            ? district
-            : '',
-          gender,
-        });
+        setForm(profileToForm(profile));
       } catch (error) {
         if (!active) return;
 
@@ -473,17 +640,7 @@ function ProfilePage() {
     return () => {
       active = false;
     };
-  }, [role]);
-
-  // 초기화 확인 모달 상태
-  const [isResetModalOpen, setIsResetModalOpen] =
-    useState(false);
-
-  // 기존 메시지 초기화
-  const clearMessages = () => {
-    setFormError('');
-    setFormNotice('');
-  };
+  }, [role, userId]);
 
   // 개별 입력값 변경
   const updateField = (name, value) => {
@@ -492,161 +649,438 @@ function ProfilePage() {
       [name]: value,
     }));
 
-    clearMessages();
+    setFormError('');
   };
 
-  // 소속 대학 변경 시 기존 학과 초기화
+  // 소속 대학 변경
   const handleCollegeChange = (value) => {
     setForm((previous) => ({
       ...previous,
       college: value,
-      department: '',
+      departmentCode: '',
+      grade: '',
     }));
 
-    clearMessages();
+    setFormError('');
   };
 
-  // 시·도 변경 시 기존 시·군·구 초기화
+  // 학과 변경
+  const handleDepartmentChange = (value) => {
+    const department = getDepartmentByCode(value);
+
+    setForm((previous) => ({
+      ...previous,
+      departmentCode: value,
+      grade:
+        department?.maxGrade != null &&
+        Number(previous.grade) > department.maxGrade
+          ? ''
+          : previous.grade,
+    }));
+
+    setFormError('');
+  };
+
+  // 소득구간 산정 상태 변경
+  const handleIncomeStatusChange = (value) => {
+    setForm((previous) => ({
+      ...previous,
+      incomeStatus: value,
+
+      incomeYear:
+        value === ''
+          ? ''
+          : previous.incomeYear,
+
+      incomeSemester:
+        value === ''
+          ? ''
+          : previous.incomeSemester,
+
+      incomeBracket:
+        value === 'CALCULATED'
+          ? previous.incomeBracket
+          : '',
+    }));
+
+    setFormError('');
+  };
+
+  // 소득구간 산정 연도 변경
+  const handleIncomeYearChange = (value) => {
+    setForm((previous) => ({
+      ...previous,
+      incomeYear: value,
+
+      incomeBracket:
+        getIncomeScale(previous.incomeYear) ===
+        getIncomeScale(value)
+          ? previous.incomeBracket
+          : '',
+    }));
+
+    setFormError('');
+  };
+
+  // 주민등록 상태 변경
+  const handleResidenceStatusChange = (value) => {
+    setForm((previous) => ({
+      ...previous,
+      residenceStatus: value,
+
+      province:
+        value === 'REGISTERED'
+          ? previous.province
+          : '',
+
+      residenceCode:
+        value === 'REGISTERED'
+          ? previous.residenceCode
+          : '',
+    }));
+
+    setFormError('');
+  };
+
+  // 시·도 변경
   const handleProvinceChange = (value) => {
+    const districts = getDistricts(value);
+
+    // 세종특별자치시처럼 별도 시·군·구가
+    // 없는 지역은 자동으로 해당 코드 선택
+    const standaloneRegion =
+      districts.length === 1 &&
+      districts[0].district === '';
+
     setForm((previous) => ({
       ...previous,
       province: value,
-      district: '',
+      residenceCode: standaloneRegion
+        ? districts[0].code
+        : '',
     }));
 
-    clearMessages();
+    setFormError('');
   };
 
-  // 입력 즉시 봉사시간 오류 검사
-  const volunteerInvalid =
-    form.volunteerHours !== '' &&
-    !validateVolunteerHours(form.volunteerHours);
+  // 선택된 학과 정보
+  const selectedDepartment =
+    getDepartmentByCode(form.departmentCode);
 
-  // 입력 즉시 나이 오류 검사
-  const ageInvalid =
-    form.age !== '' &&
-    !validateAge(form.age);
+  const unknownDepartment =
+    form.departmentCode !== '' &&
+    !selectedDepartment;
 
-  // 선택한 대학에 해당하는 학과 목록
+  const unknownResidence =
+    form.residenceCode !== '' &&
+    !getResidenceByCode(form.residenceCode);
+
+  // 학과별 최대 학년
+  const maxGrade =
+    selectedDepartment?.maxGrade ??
+    maximumKnownGrade;
+
+  const gradeOptions = Array.from(
+    { length: maxGrade },
+    (_, index) => ({
+      value: String(index + 1),
+      label: `${index + 1}학년`,
+    })
+  );
+
+  // 대학별 학과 선택지
   const availableDepartments =
-    departmentsByCollege[form.college] || [];
+    getDepartments(form.college);
 
-  // 선택한 시·도에 해당하는 시·군·구 목록
+  const departmentOptions =
+    availableDepartments.map((item) => ({
+      value: item.code,
+      label: item.name,
+    }));
+
+  // 시·도별 주소 선택지
   const availableDistricts =
-    regionOptions[form.province] || [];
+    getDistricts(form.province);
 
-  // 초기화 확인 모달 열기
+  const districtOptions =
+    availableDistricts.map((item) => ({
+      value: item.code,
+      label: item.district || item.name,
+    }));
+
+  // 소득구간 선택지
+  const incomeBracketOptions =
+    getIncomeBracketOptions(form.incomeYear);
+
+  // 입력값 오류 검사
+  const volunteerHoursInvalid =
+    form.volunteerHours !== '' &&
+    (
+      !Number.isFinite(Number(form.volunteerHours)) ||
+      Number(form.volunteerHours) < 0
+    );
+
+  const birthDateInvalid =
+    !validateBirthDate(form.birthDate);
+
+  // 초기화 확인 모달
   const handleReset = () => {
     setIsResetModalOpen(true);
   };
 
-  // 초기화 확인 모달 닫기
   const closeResetModal = useCallback(() => {
     setIsResetModalOpen(false);
   }, []);
 
-  // 입력 내용 초기화
   const confirmReset = () => {
     setForm({ ...initialForm });
-    clearMessages();
+    setFormError('');
     closeResetModal();
   };
 
-  // 장학금 조회 전 입력값 검사
+  // 저장 전 전체 입력값 검사
+  const validateForm = () => {
+    if (unknownDepartment) {
+      return '저장된 학과 코드를 확인할 수 없습니다. 소속 대학과 학과를 다시 선택해 주세요.';
+    }
+
+    if (
+      form.departmentCode &&
+      !availableDepartments.some(
+        (item) =>
+          item.code === form.departmentCode
+      )
+    ) {
+      return '선택한 소속 대학에 해당하는 학과를 선택해 주세요.';
+    }
+
+    if (
+      form.college &&
+      !form.departmentCode
+    ) {
+      return '소속 대학을 선택했다면 학과도 선택해 주세요. 모르는 경우 소속 대학을 미입력 상태로 변경해 주세요.';
+    }
+
+    if (
+      form.grade !== '' &&
+      (
+        !Number.isInteger(Number(form.grade)) ||
+        Number(form.grade) < 1 ||
+        Number(form.grade) > maxGrade
+      )
+    ) {
+      return `학년은 1~${maxGrade}학년 범위에서 선택해 주세요.`;
+    }
+
+    if (
+      !validateGpa(
+        form.totalGpa,
+        form.totalScale
+      ) ||
+      !validateGpa(
+        form.semesterGpa,
+        form.semesterScale
+      )
+    ) {
+      return '학점은 0점 이상, 선택한 만점 이하로 입력해 주세요.';
+    }
+
+    if (volunteerHoursInvalid) {
+      return '봉사시간은 0 이상의 숫자로 입력해 주세요.';
+    }
+
+    const totalVolunteerMinutes =
+      getTotalVolunteerMinutes(form);
+
+    if (
+      totalVolunteerMinutes !== null &&
+      !Number.isSafeInteger(totalVolunteerMinutes)
+    ) {
+      return '봉사시간의 입력 범위를 확인해 주세요.';
+    }
+
+    if (birthDateInvalid) {
+      return '올바른 생년월일을 입력해 주세요. 미래 날짜는 입력할 수 없습니다.';
+    }
+
+    // 소득구간 검사
+    if (form.incomeStatus) {
+      const hasYear =
+        form.incomeYear !== '';
+
+      const hasSemester =
+        form.incomeSemester !== '';
+
+      if (hasYear !== hasSemester) {
+        return '소득구간 산정 연도와 학기는 함께 입력해 주세요.';
+      }
+
+      if (
+        hasYear &&
+        (
+          !Number.isInteger(
+            Number(form.incomeYear)
+          ) ||
+          Number(form.incomeYear) < 1
+        )
+      ) {
+        return '소득구간 산정 연도를 올바르게 입력해 주세요.';
+      }
+
+      if (
+        hasSemester &&
+        !['1', '2'].includes(
+          form.incomeSemester
+        )
+      ) {
+        return '소득구간 산정 학기를 확인해 주세요.';
+      }
+
+      if (
+        form.incomeStatus === 'CALCULATED'
+      ) {
+        if (
+          !hasYear ||
+          !hasSemester ||
+          !form.incomeBracket
+        ) {
+          return '산정 완료를 선택한 경우 연도, 학기, 소득구간을 모두 입력해 주세요.';
+        }
+
+        const validBracket =
+          incomeBracketOptions.some(
+            (item) =>
+              item.value === form.incomeBracket
+          );
+
+        if (!validBracket) {
+          return '산정 연도에 해당하는 소득구간을 선택해 주세요.';
+        }
+      }
+    }
+
+    // 거주지 검사
+    if (
+      form.residenceStatus === 'REGISTERED'
+    ) {
+      if (
+        !form.province ||
+        !form.residenceCode ||
+        unknownResidence
+      ) {
+        return '주민등록 되어 있는 시·도와 시·군·구를 선택해 주세요.';
+      }
+
+      const validResidence =
+        availableDistricts.some(
+          (item) =>
+            item.code === form.residenceCode
+        );
+
+      if (!validResidence) {
+        return '선택한 시·도에 해당하는 주소지를 선택해 주세요.';
+      }
+    }
+
+    return '';
+  };
+
+  // 학생 정보 저장 및 장학금 조회
   const handleSubmit = async (event) => {
     event.preventDefault();
 
-    clearMessages();
+    if (savingRef.current) return;
 
-    const requiredFields = [
-      'college',
-      'department',
-      'grade',
-      'enrollment',
-      'totalGpa',
-      'semesterGpa',
-      'income',
-      'volunteerHours',
-      'age',
-      'province',
-      'district',
-      'gender',
-    ];
-
-    // 필수 항목 검사
-    const hasEmptyField = requiredFields.some(
-      (field) => String(form[field]).trim() === ''
-    );
-
-    if (hasEmptyField) {
-      setFormError(
-        '모든 필수 항목을 입력해 주세요.'
-      );
-      return;
-    }
-
-    // 대학 및 학과 일치 여부 검사
-    if (!availableDepartments.includes(form.department)) {
-      setFormError(
-        '선택한 소속 대학에 해당하는 학과를 선택해 주세요.'
-      );
-      return;
-    }
-
-    // 학점 범위 검사
-    if (
-      !validateGpa(form.totalGpa, form.totalScale) ||
-      !validateGpa(form.semesterGpa, form.semesterScale)
-    ) {
-      setFormError(
-        '학점은 0점 이상, 선택한 만점 이하로 입력해 주세요.'
-      );
-      return;
-    }
-
-    // 봉사시간 검사
-    if (!validateVolunteerHours(form.volunteerHours)) {
-      setFormError(
-        '봉사시간은 0 이상의 정수로 입력해 주세요.'
-      );
-      return;
-    }
-
-    // 나이 검사
-    if (!validateAge(form.age)) {
-      setFormError(
-        '나이는 1~120세의 정수로 입력해 주세요.'
-      );
-      return;
-    }
+    setFormError('');
 
     if (role !== 'USER') {
-      setFormError('로그인 후 장학금을 조회할 수 있어요.');
+      setFormError(
+        '로그인 후 장학금을 조회할 수 있어요.'
+      );
       return;
     }
 
-    // API-004 학생 정보 저장 → 결과 화면에서 분석(API-005~007)
+    const validationError = validateForm();
+
+    if (validationError) {
+      setFormError(validationError);
+      return;
+    }
+
+    savingRef.current = true;
     setIsSaving(true);
+
     try {
-      await saveStudentProfile({
-        department: form.department,
-        grade: Number(form.grade),
-        enrollmentStatus: ENROLLMENT_CODES[form.enrollment] ?? null,
-        cumulativeGpa: Math.round(convertTo45(form.totalGpa, form.totalScale) * 100) / 100,
-        previousSemesterGpa: Math.round(convertTo45(form.semesterGpa, form.semesterScale) * 100) / 100,
-        incomeBracket: Number(form.income),
-        volunteerHours: Number(form.volunteerHours),
-        age: Number(form.age),
-        residenceAddress: `${form.province} ${form.district}`,
-        gender: GENDER_CODES[form.gender] ?? null,
-      });
+      const payload =
+        buildProfilePayload(form);
+
+      // API-004: 학생 정보 전체 교체
+      // 최상위 11개 키를 모두 전송
+      await saveStudentProfile(payload);
+
+      // 결과 화면에서 최신 프로필 버전으로 분석
       navigate('/results');
     } catch (error) {
-      setFormError(getErrorMessage(error, '학생 정보를 저장하지 못했습니다.'));
+      const errors =
+        error.response?.data?.errors;
+
+      const fieldErrors =
+        Array.isArray(errors)
+          ? errors
+              .map((item) =>
+                item.field
+                  ? `${item.field}: ${item.reason ?? '입력값 확인 필요'}`
+                  : item.reason
+              )
+              .filter(Boolean)
+              .join(' / ')
+          : '';
+
+      const message = getErrorMessage(
+        error,
+        '학생 정보를 저장하지 못했습니다.'
+      );
+
+      setFormError(
+        fieldErrors
+          ? `${message} (${fieldErrors})`
+          : message
+      );
     } finally {
+      savingRef.current = false;
       setIsSaving(false);
     }
   };
+
+  // 비로그인 사용자 안내
+  if (role !== 'USER') {
+    return (
+      <main className="min-h-screen bg-gray-100 px-4 py-10">
+        <div className="mx-auto max-w-3xl">
+          <Card padding="large">
+            <h1 className="text-2xl font-bold text-gray-900">
+              학생 정보
+            </h1>
+
+            <p className="mt-4 text-gray-600">
+              로그인 후 학생 정보를 입력하고
+              맞춤 장학금을 확인할 수 있어요.
+            </p>
+
+            <Button
+              type="button"
+              className="mt-5"
+              onClick={() => navigate('/login')}
+            >
+              로그인하기
+            </Button>
+          </Card>
+        </div>
+      </main>
+    );
+  }
+
+  // 로딩 및 조회 오류 화면
   if (isLoading || loadError) {
     return (
       <main className="min-h-screen bg-gray-100 px-4 py-10">
@@ -671,7 +1105,9 @@ function ProfilePage() {
                 <Button
                   type="button"
                   className="mt-4"
-                  onClick={() => window.location.reload()}
+                  onClick={() =>
+                    window.location.reload()
+                  }
                 >
                   다시 시도
                 </Button>
@@ -682,6 +1118,7 @@ function ProfilePage() {
       </main>
     );
   }
+
   return (
     <main className="min-h-screen bg-gray-100 px-4 py-10 sm:px-6 lg:py-14">
       <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -696,9 +1133,27 @@ function ProfilePage() {
             입력한 정보를 장학금 자격요건과 비교해요.
           </p>
 
-          <p className="mt-1 text-sm text-gray-600">
-            아래 10개 항목을 입력해 주세요.
-          </p>
+          <Alert
+            type="info"
+            message="모르는 항목은 비워 두어도 괜찮아요. 입력하지 않은 정보가 필요한 장학금은 확인 필요로 표시될 수 있어요."
+            className="mt-4"
+          />
+
+          {unknownDepartment && (
+            <Alert
+              type="error"
+              message={`저장된 학과 코드(${form.departmentCode})를 현재 학과 목록에서 찾을 수 없습니다. 학과를 다시 선택해 주세요.`}
+              className="mt-4"
+            />
+          )}
+
+          {unknownResidence && (
+            <Alert
+              type="error"
+              message="저장된 주소 코드를 현재 주소 목록에서 찾을 수 없습니다. 주소지를 다시 선택해 주세요."
+              className="mt-4"
+            />
+          )}
 
           <form
             onSubmit={handleSubmit}
@@ -711,14 +1166,10 @@ function ProfilePage() {
               <fieldset className="min-w-0 sm:col-span-2">
                 <legend className="mb-2 block text-sm font-semibold text-gray-800">
                   학과
-                  <span className="ml-1 text-red-500">
-                    *
-                  </span>
                 </legend>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
 
-                  {/* 소속 대학 */}
                   <div className="min-w-0">
                     <FieldLabel
                       htmlFor="college"
@@ -729,9 +1180,8 @@ function ProfilePage() {
 
                     <Select
                       id="college"
-                      required
                       groups={collegeGroups}
-                      placeholder="소속 대학을 선택하세요"
+                      placeholder="소속 대학 선택"
                       placeholderDisabled={false}
                       value={form.college}
                       onChange={(event) =>
@@ -742,7 +1192,6 @@ function ProfilePage() {
                     />
                   </div>
 
-                  {/* 학과 및 전공 */}
                   <div className="min-w-0">
                     <FieldLabel
                       htmlFor="department"
@@ -753,17 +1202,13 @@ function ProfilePage() {
 
                     <Select
                       id="department"
-                      required
                       disabled={!form.college}
-                      options={toOptions(
-                        availableDepartments
-                      )}
-                      placeholder="학과 및 전공을 선택하세요"
+                      options={departmentOptions}
+                      placeholder="학과 및 전공 선택"
                       placeholderDisabled={false}
-                      value={form.department}
+                      value={form.departmentCode}
                       onChange={(event) =>
-                        updateField(
-                          'department',
+                        handleDepartmentChange(
                           event.target.value
                         )
                       }
@@ -772,17 +1217,24 @@ function ProfilePage() {
                 </div>
 
                 <p className="mt-2 text-xs leading-relaxed text-gray-600">
-                  가천대학교 2026년 전공교육과정 기준
+                  가천대학교 학과 및 전공 목록 기준
                 </p>
+
+                {selectedDepartment &&
+                  selectedDepartment.maxGrade == null && (
+                    <p className="mt-2 text-xs text-orange-700">
+                      최대 학년 확인이 필요한 학과입니다.
+                      저장 시 서버의 학년 기준이 적용됩니다.
+                    </p>
+                  )}
               </fieldset>
 
               {/* 학년 */}
               <Select
                 id="grade"
                 label="학년"
-                required
                 options={gradeOptions}
-                placeholder="학년을 선택하세요"
+                placeholder="학년 선택"
                 placeholderDisabled={false}
                 value={form.grade}
                 onChange={(event) =>
@@ -797,14 +1249,13 @@ function ProfilePage() {
               <Select
                 id="enrollment"
                 label="학적 상태"
-                required
                 options={enrollmentOptions}
-                placeholder="학적 상태를 선택하세요"
+                placeholder="학적 상태 선택"
                 placeholderDisabled={false}
-                value={form.enrollment}
+                value={form.enrollmentStatus}
                 onChange={(event) =>
                   updateField(
-                    'enrollment',
+                    'enrollmentStatus',
                     event.target.value
                   )
                 }
@@ -841,148 +1292,260 @@ function ProfilePage() {
               />
 
               {/* 소득구간 */}
-              <Select
-                id="income"
-                label="소득구간"
-                required
-                options={incomeOptions}
-                placeholder="소득구간을 선택하세요"
-                placeholderDisabled={false}
-                value={form.income}
-                onChange={(event) =>
-                  updateField(
-                    'income',
-                    event.target.value
-                  )
-                }
-              />
+              <fieldset className="min-w-0 sm:col-span-2">
+                <legend className="mb-2 block text-sm font-semibold text-gray-800">
+                  소득구간
+                </legend>
+
+                <div className="space-y-4 rounded-xl border border-gray-200 bg-gray-50 p-4">
+
+                  <Select
+                    id="incomeStatus"
+                    label="소득구간 산정 상태"
+                    options={incomeStatusOptions}
+                    placeholder="산정 상태 선택"
+                    placeholderDisabled={false}
+                    value={form.incomeStatus}
+                    onChange={(event) =>
+                      handleIncomeStatusChange(
+                        event.target.value
+                      )
+                    }
+                  />
+
+                  {form.incomeStatus !== '' && (
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+
+                      <Field
+                        id="incomeYear"
+                        label="산정 연도"
+                        type="number"
+                        min="1"
+                        step="1"
+                        placeholder="2026"
+                        value={form.incomeYear}
+                        onChange={(event) =>
+                          handleIncomeYearChange(
+                            event.target.value
+                          )
+                        }
+                      />
+
+                      <Select
+                        id="incomeSemester"
+                        label="산정 학기"
+                        options={semesterOptions}
+                        placeholder="학기 선택"
+                        placeholderDisabled={false}
+                        value={form.incomeSemester}
+                        onChange={(event) =>
+                          updateField(
+                            'incomeSemester',
+                            event.target.value
+                          )
+                        }
+                      />
+                    </div>
+                  )}
+
+                  {form.incomeStatus ===
+                    'CALCULATED' && (
+                      <Select
+                        id="incomeBracket"
+                        label="소득구간"
+                        disabled={
+                          !getIncomeScale(
+                            form.incomeYear
+                          )
+                        }
+                        options={incomeBracketOptions}
+                        placeholder="소득구간 선택"
+                        placeholderDisabled={false}
+                        value={form.incomeBracket}
+                        onChange={(event) =>
+                          updateField(
+                            'incomeBracket',
+                            event.target.value
+                          )
+                        }
+                      />
+                    )}
+
+                  <p className="text-xs leading-relaxed text-gray-600">
+                    2026년까지는 1~10구간,
+                    2027년부터는 가~마 구간을 적용해요.
+                    산정 완료를 선택하면 연도와 학기,
+                    소득구간을 모두 입력해 주세요.
+                  </p>
+                </div>
+              </fieldset>
+
+              {/* 특수 자격조건 */}
+              <div className="min-w-0 sm:col-span-2">
+                <Select
+                  id="specialEligibility"
+                  label="특수 자격조건"
+                  options={specialEligibilityOptions}
+                  placeholder="해당 자격조건 선택"
+                  placeholderDisabled={false}
+                  value={form.specialEligibility}
+                  onChange={(event) =>
+                    updateField(
+                      'specialEligibility',
+                      event.target.value
+                    )
+                  }
+                />
+              </div>
 
               {/* 봉사시간 */}
-              <Field
-                id="volunteerHours"
-                label="봉사시간"
-                type="number"
-                min="0"
-                step="1"
-                placeholder="30"
-                required
-                suffix="시간"
-                value={form.volunteerHours}
-                error={
-                  volunteerInvalid
-                    ? '봉사시간은 0 이상의 정수로 입력해 주세요.'
-                    : ''
-                }
-                className={
-                  volunteerInvalid
-                    ? '!border-orange-500 !bg-orange-50'
-                    : ''
-                }
-                onChange={(event) =>
-                  updateField(
-                    'volunteerHours',
-                    event.target.value
-                  )
-                }
-              />
+              <div className="min-w-0">
+                <Field
+                  id="volunteerHours"
+                  label="봉사시간"
+                  type="number"
+                  min="0"
+                  step="any"
+                  placeholder="27.5"
+                  suffix="시간"
+                  value={form.volunteerHours}
+                  className={
+                    volunteerHoursInvalid
+                      ? '!border-orange-500 !bg-orange-50'
+                      : ''
+                  }
+                  onChange={(event) =>
+                    updateField(
+                      'volunteerHours',
+                      event.target.value
+                    )
+                  }
+                />
 
-              {/* 나이 */}
+                <p className="mt-2 text-xs text-gray-600">
+                  소수점 입력 가능 (예: 27.5시간)
+                </p>
+
+                {volunteerHoursInvalid && (
+                  <p className="mt-2 text-xs text-orange-700">
+                    0 이상의 숫자로 입력해 주세요.
+                  </p>
+                )}
+              </div>
+
+              {/* 생년월일 */}
               <Field
-                id="age"
-                label="나이"
-                type="number"
-                min="1"
-                max="120"
-                step="1"
-                placeholder="23"
-                required
-                suffix="세"
-                value={form.age}
+                id="birthDate"
+                label="생년월일"
+                type="date"
+                min="0001-01-01"
+                max={getToday()}
+                value={form.birthDate}
                 error={
-                  ageInvalid
-                    ? '나이는 1~120세의 정수로 입력해 주세요.'
+                  birthDateInvalid
+                    ? '올바른 생년월일을 입력해 주세요.'
                     : ''
                 }
                 className={
-                  ageInvalid
+                  birthDateInvalid
                     ? '!border-orange-500 !bg-orange-50'
                     : ''
                 }
                 onChange={(event) =>
                   updateField(
-                    'age',
+                    'birthDate',
                     event.target.value
                   )
                 }
               />
 
               {/* 성별 */}
-              <RadioGroup
-                label="성별"
-                name="gender"
-                required
-                options={genderOptions}
-                value={form.gender}
-                onChange={(event) =>
-                  updateField(
-                    'gender',
-                    event.target.value
-                  )
-                }
-              />
+              <div className="min-w-0 sm:col-span-2">
+                <RadioGroup
+                  label="성별"
+                  name="gender"
+                  options={genderOptions}
+                  value={form.gender}
+                  onChange={(event) =>
+                    updateField(
+                      'gender',
+                      event.target.value
+                    )
+                  }
+                />
+                {form.gender === 'OTHER' && (
+                  <p className="mt-2 text-xs text-gray-600">
+                    기존 성별 정보가 저장되어 있습니다.
+                    변경하려면 위 항목을 선택해 주세요.
+                  </p>
+                )}
+              </div>
 
               {/* 주소지 */}
-              <div className="min-w-0 sm:col-span-2">
-                <FieldLabel
-                  htmlFor="province"
-                  required
-                  className="mb-2"
-                >
+              <fieldset className="min-w-0 sm:col-span-2">
+                <legend className="mb-2 block text-sm font-semibold text-gray-800">
                   주소지
-                </FieldLabel>
+                </legend>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="space-y-4 rounded-xl border border-gray-200 bg-gray-50 p-4">
 
-                  {/* 시·도 */}
                   <Select
-                    id="province"
-                    required
-                    options={provinceOptions}
-                    placeholder="시·도를 선택하세요"
+                    id="residenceStatus"
+                    label="주민등록 상태"
+                    options={residenceStatusOptions}
+                    placeholder="주민등록 상태 선택"
                     placeholderDisabled={false}
-                    value={form.province}
+                    value={form.residenceStatus}
                     onChange={(event) =>
-                      handleProvinceChange(
+                      handleResidenceStatusChange(
                         event.target.value
                       )
                     }
                   />
 
-                  {/* 시·군·구 */}
-                  <Select
-                    id="district"
-                    aria-label="시·군·구"
-                    required
-                    disabled={!form.province}
-                    options={toOptions(
-                      availableDistricts
+                  {form.residenceStatus ===
+                    'REGISTERED' && (
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+
+                        <Select
+                          id="province"
+                          label="시·도"
+                          options={provinceOptions}
+                          placeholder="시·도 선택"
+                          placeholderDisabled={false}
+                          value={form.province}
+                          onChange={(event) =>
+                            handleProvinceChange(
+                              event.target.value
+                            )
+                          }
+                        />
+
+                        <Select
+                          id="district"
+                          label="시·군·구"
+                          disabled={!form.province}
+                          options={districtOptions}
+                          placeholder="시·군·구 선택"
+                          placeholderDisabled={false}
+                          value={form.residenceCode}
+                          onChange={(event) =>
+                            updateField(
+                              'residenceCode',
+                              event.target.value
+                            )
+                          }
+                        />
+                      </div>
                     )}
-                    placeholder="시·군·구를 선택하세요"
-                    placeholderDisabled={false}
-                    value={form.district}
-                    onChange={(event) =>
-                      updateField(
-                        'district',
-                        event.target.value
-                      )
-                    }
-                  />
-                </div>
 
-                <p className="mt-2 text-xs leading-relaxed text-gray-600">
-                  1년 이상 주민등록이 되어 있는 주소지 기준
-                </p>
-              </div>
+                  <p className="text-xs leading-relaxed text-gray-600">
+                    주민등록상 주소지를 선택해 주세요.
+                    거주기간 등 별도 자격조건은
+                    장학금 공고에서 추가로 확인해 주세요.
+                  </p>
+                </div>
+              </fieldset>
             </div>
 
             {/* 오류 메시지 */}
@@ -992,25 +1555,25 @@ function ProfilePage() {
               className="mt-5"
             />
 
-            {/* 정상 입력 안내 */}
-            <Alert
-              type="info"
-              message={formNotice}
-              className="mt-5"
-            />
-
             {/* 하단 버튼 */}
             <div className="mt-7 flex flex-wrap justify-end gap-2 border-t border-gray-300 pt-5">
+
               <Button
                 type="button"
                 variant="outline"
+                disabled={isSaving}
                 onClick={handleReset}
                 className="!px-5"
               >
                 초기화
               </Button>
 
-              <Button type="submit" loading={isSaving} loadingText="저장 중...">
+              <Button
+                type="submit"
+                disabled={isSaving}
+                loading={isSaving}
+                loadingText="저장 중..."
+              >
                 장학금 조회하기
               </Button>
             </div>
@@ -1027,37 +1590,40 @@ function ProfilePage() {
             </h2>
 
             <div className="mt-5 space-y-4">
-              {scholarshipStatuses.map((status) => (
-                <Card
-                  key={status.label}
-                  variant={status.cardVariant}
-                  padding="small"
-                  className={`
-                    flex flex-col items-start gap-3
-                    !rounded-xl
-                    ${
-                      status.cardVariant === 'gray'
-                        ? '!border-gray-400'
-                        : ''
-                    }
-                  `}
-                >
-                  <Badge
-                    variant={status.badgeVariant}
-                    className="!px-3 !py-2 !text-sm !font-bold"
+              {scholarshipStatuses.map(
+                (status) => (
+                  <Card
+                    key={status.label}
+                    variant={status.cardVariant}
+                    padding="small"
+                    className={`
+                      flex flex-col items-start gap-3
+                      !rounded-xl
+                      ${
+                        status.cardVariant === 'gray'
+                          ? '!border-gray-400'
+                          : ''
+                      }
+                    `}
                   >
-                    {status.label}
-                  </Badge>
+                    <Badge
+                      variant={status.badgeVariant}
+                      className="!px-3 !py-2 !text-sm !font-bold"
+                    >
+                      {status.label}
+                    </Badge>
 
-                  <p className="text-base font-medium leading-relaxed text-gray-800">
-                    {status.description}
-                  </p>
-                </Card>
-              ))}
+                    <p className="text-base font-medium leading-relaxed text-gray-800">
+                      {status.description}
+                    </p>
+                  </Card>
+                )
+              )}
             </div>
 
             <p className="mt-5 border-t border-gray-300 pt-4 text-sm leading-relaxed text-gray-600">
-              미충족 조건과 상세 판정 근거, 공고 원문 출처를 함께 제공해요.
+              미충족 조건과 상세 판정 근거,
+              공고 원문 출처를 함께 제공해요.
             </p>
           </Card>
 
@@ -1068,8 +1634,10 @@ function ProfilePage() {
             </h2>
 
             <p className="mt-3 text-sm leading-relaxed text-gray-700">
-              전체 학점과 직전 학기 학점을 각각 입력해 주세요.
-              4.5 또는 4.3 만점 기준을 선택할 수 있어요.
+              전체 학점과 직전 학기 학점을
+              각각 입력해 주세요.
+              4.5 또는 4.3 만점 기준을
+              선택할 수 있어요.
             </p>
 
             <Alert
@@ -1079,6 +1647,21 @@ function ProfilePage() {
             />
           </Card>
 
+          {/* 미입력 항목 안내 */}
+          <Card>
+            <h2 className="text-base font-bold text-gray-900">
+              미입력 항목 안내
+            </h2>
+
+            <p className="mt-3 text-sm leading-relaxed text-gray-700">
+              정확히 알지 못하는 정보는
+              입력하지 않아도 괜찮아요.
+              필요한 정보가 부족하면
+              일부 장학금의 지원 자격을
+              확정하기 어려울 수 있어요.
+            </p>
+          </Card>
+
           {/* 개인정보 안내 */}
           <Card>
             <h2 className="text-base font-bold text-gray-900">
@@ -1086,8 +1669,10 @@ function ProfilePage() {
             </h2>
 
             <p className="mt-3 text-sm leading-relaxed text-gray-700">
-              입력한 정보는 장학금 자격 분석을 위한 정보예요.
-              로그인한 계정에 저장되고, 조회할 때마다 최신 정보로 다시 판정해요.
+              입력한 정보는 장학금 자격 분석을
+              위한 정보예요.
+              로그인한 계정에 저장되며,
+              학생 정보 화면에서 다시 수정할 수 있어요.
             </p>
           </Card>
         </aside>
@@ -1126,7 +1711,9 @@ function ProfilePage() {
         </p>
 
         <p className="mt-2 text-sm text-gray-600">
-          초기화하면 현재 입력한 학생 정보가 모두 삭제됩니다.
+          현재 화면의 입력값이 초기화됩니다.
+          서버에 저장된 정보는 장학금 조회하기
+          버튼을 눌러 다시 저장할 때 변경됩니다.
         </p>
       </Modal>
     </main>

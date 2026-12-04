@@ -1,60 +1,140 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import {
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+
+import {
+  Link,
+  useNavigate,
+} from 'react-router-dom';
+
 import useNotifications from '../hooks/useNotifications';
-import { formatRelativeTime, getNotificationType } from '../utils/notification';
+
+import {
+  formatRelativeTime,
+  getNotificationType,
+} from '../utils/notification';
 
 const PREVIEW_COUNT = 5;
 
-// 상단바 알림 버튼: 안 읽은 개수 + 최근 알림 미리보기
 export default function NotificationBell() {
   const navigate = useNavigate();
-  const { items, unreadCount, markRead, markAllRead } = useNotifications();
+
+  const {
+    items,
+    unreadCount,
+    isLoading,
+    error,
+    refresh,
+    markRead,
+    markAllRead,
+  } = useNotifications();
+
   const [isOpen, setIsOpen] = useState(false);
+
   const wrapperRef = useRef(null);
 
-  // 바깥을 누르거나 ESC를 누르면 닫기
+  // 바깥 클릭 및 ESC 입력 시 닫기
   useEffect(() => {
     if (!isOpen) return undefined;
+
     const handleClick = (event) => {
-      if (!wrapperRef.current?.contains(event.target)) setIsOpen(false);
+      if (
+        !wrapperRef.current?.contains(
+          event.target
+        )
+      ) {
+        setIsOpen(false);
+      }
     };
-    const handleKey = (event) => event.key === 'Escape' && setIsOpen(false);
-    document.addEventListener('mousedown', handleClick);
-    document.addEventListener('keydown', handleKey);
+
+    const handleKey = (event) => {
+      if (event.key === 'Escape') {
+        setIsOpen(false);
+      }
+    };
+
+    document.addEventListener(
+      'mousedown',
+      handleClick
+    );
+
+    document.addEventListener(
+      'keydown',
+      handleKey
+    );
+
     return () => {
-      document.removeEventListener('mousedown', handleClick);
-      document.removeEventListener('keydown', handleKey);
+      document.removeEventListener(
+        'mousedown',
+        handleClick
+      );
+
+      document.removeEventListener(
+        'keydown',
+        handleKey
+      );
     };
   }, [isOpen]);
 
+  const handleToggle = () => {
+    if (!isOpen) {
+      refresh();
+    }
+
+    setIsOpen((open) => !open);
+  };
+
+  // 모든 알림은 해당 장학금 공고 상세로 연결
   const openNotification = (item) => {
     markRead([item.notificationId]);
+
     setIsOpen(false);
-    if (item.type === 'ELIGIBLE_SCHOLARSHIP') navigate('/results');
-    else navigate('/notifications', { state: { scholarshipId: item.scholarshipId } });
+
+    navigate('/notifications', {
+      state: {
+        scholarshipId:
+          item.scholarshipId ?? null,
+        notificationId:
+          item.notificationId,
+      },
+    });
   };
 
   return (
-    <div ref={wrapperRef} className="relative">
+    <div
+      ref={wrapperRef}
+      className="relative"
+    >
       <button
         type="button"
-        onClick={() => setIsOpen((open) => !open)}
+        onClick={handleToggle}
         aria-label={`알림 ${unreadCount}개 안 읽음`}
         aria-expanded={isOpen}
         className="relative flex h-10 w-10 items-center justify-center rounded-full text-xl hover:bg-gray-100"
       >
-        <span aria-hidden="true">🔔</span>
+        <span aria-hidden="true">
+          🔔
+        </span>
+
         {unreadCount > 0 && (
           <span className="absolute -right-0.5 -top-0.5 min-w-[20px] rounded-full bg-red-500 px-1.5 text-center text-xs font-bold leading-5 text-white">
-            {unreadCount > 99 ? '99+' : unreadCount}
+            {unreadCount > 99
+              ? '99+'
+              : unreadCount}
           </span>
         )}
       </button>
 
       {isOpen && (
         <div className="absolute right-0 z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg">
+
           <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
-            <p className="font-bold text-gray-900">알림</p>
+            <p className="font-bold text-gray-900">
+              알림
+            </p>
+
             {unreadCount > 0 && (
               <button
                 type="button"
@@ -66,42 +146,101 @@ export default function NotificationBell() {
             )}
           </div>
 
-          {items.length === 0 ? (
-            <p className="px-4 py-8 text-center text-sm text-gray-500">새 알림이 없습니다.</p>
-          ) : (
+          {error && (
+            <div className="border-b border-gray-100 px-4 py-3">
+              <p className="text-xs text-red-600">
+                {error}
+              </p>
+
+              <button
+                type="button"
+                onClick={refresh}
+                className="mt-2 text-xs font-semibold text-blue-600 hover:underline"
+              >
+                다시 시도
+              </button>
+            </div>
+          )}
+
+          {isLoading &&
+            items.length === 0 &&
+            !error && (
+              <p className="px-4 py-8 text-center text-sm text-gray-500">
+                알림을 불러오는 중...
+              </p>
+            )}
+
+          {!isLoading &&
+            !error &&
+            items.length === 0 && (
+              <p className="px-4 py-8 text-center text-sm text-gray-500">
+                새 알림이 없습니다.
+              </p>
+            )}
+
+          {items.length > 0 && (
             <ul className="max-h-96 divide-y divide-gray-100 overflow-y-auto">
-              {items.slice(0, PREVIEW_COUNT).map((item) => {
-                const type = getNotificationType(item.type);
-                return (
-                  <li key={item.notificationId}>
-                    <button
-                      type="button"
-                      onClick={() => openNotification(item)}
-                      className={`flex w-full gap-3 px-4 py-3 text-left hover:bg-gray-50 ${item.isRead ? '' : 'bg-blue-50/60'}`}
+
+              {items
+                .slice(0, PREVIEW_COUNT)
+                .map((item) => {
+                  const type =
+                    getNotificationType(
+                      item.type
+                    );
+
+                  return (
+                    <li
+                      key={item.notificationId}
                     >
-                      <span aria-hidden="true" className="text-lg">
-                        {type.icon}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-xs font-semibold text-gray-500">
-                          {type.label}
-                        </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openNotification(item)
+                        }
+                        className={`flex w-full gap-3 px-4 py-3 text-left hover:bg-gray-50 ${
+                          item.isRead
+                            ? ''
+                            : 'bg-blue-50/60'
+                        }`}
+                      >
                         <span
-                          className={`block text-sm ${item.isRead ? 'text-gray-600' : 'font-semibold text-gray-900'}`}
+                          aria-hidden="true"
+                          className="text-lg"
                         >
-                          {item.message}
+                          {type.icon}
                         </span>
-                        <span className="block text-xs text-gray-400">
-                          {formatRelativeTime(item.createdAt)}
+
+                        <span className="min-w-0 flex-1">
+
+                          <span className="block text-xs font-semibold text-gray-500">
+                            {type.label}
+                          </span>
+
+                          <span
+                            className={`block break-words text-sm ${
+                              item.isRead
+                                ? 'text-gray-600'
+                                : 'font-semibold text-gray-900'
+                            }`}
+                          >
+                            {item.message}
+                          </span>
+
+                          <span className="block text-xs text-gray-400">
+                            {formatRelativeTime(
+                              item.createdAt
+                            )}
+                          </span>
                         </span>
-                      </span>
-                      {!item.isRead && (
-                        <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-blue-500" />
-                      )}
-                    </button>
-                  </li>
-                );
-              })}
+
+                        {!item.isRead && (
+                          <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-blue-500" />
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
             </ul>
           )}
 
