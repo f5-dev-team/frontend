@@ -1,5 +1,6 @@
 import { AxiosError } from 'axios';
 import * as seed from './mockData';
+import { departmentByCode } from '../data/departments';
 
 // 실제 서버 대신 응답하는 axios adapter. 설계서 7.3의 API-001~018을 흉내 낸다.
 // 저장한 값은 메모리에만 있어서 새로고침하면 초기 더미 데이터로 돌아간다.
@@ -23,7 +24,7 @@ let nextConditionId = 9001;
 let nextRequestId = 1;
 
 const PROFILE_FIELDS = [
-  'department',
+  'departmentCode',
   'grade',
   'enrollmentStatus',
   'cumulativeGpa',
@@ -293,6 +294,16 @@ const validateProfile = (body) => {
     (field) => body[field] !== null && (typeof body[field] !== 'number' || body[field] < 0),
   );
   if (wrongNumber) throw invalid(wrongNumber, '0 이상의 숫자여야 합니다.');
+
+  // 실제 서버처럼 등록된 학과 코드인지, 학년이 그 학과의 최대 학년 이하인지 확인한다.
+  const { departmentCode, grade } = body;
+  if (departmentCode !== null && !departmentByCode[departmentCode]) {
+    throw invalid('departmentCode', '등록되지 않은 학과 코드입니다.');
+  }
+  const maxGrade = departmentCode ? departmentByCode[departmentCode].maxGrade : 6;
+  if (grade !== null && (!Number.isInteger(grade) || grade < 1 || grade > maxGrade)) {
+    throw invalid('grade', `1~${maxGrade} 사이의 학년이어야 합니다.`);
+  }
 };
 
 const validateScholarshipPatch = (scholarship, body) => {
@@ -645,6 +656,7 @@ const handlers = {
       .filter((run) => !query.status || run.status === query.status)
       .map((run) => ({
         crawlRunId: run.crawlRunId,
+        requestId: run.requestId,
         status: run.status,
         startedAt: run.startedAt,
         finishedAt: run.finishedAt,
