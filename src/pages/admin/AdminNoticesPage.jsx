@@ -5,15 +5,26 @@ import { Link } from 'react-router-dom';
 import { Badge, Field, Select } from '../../components/ui';
 import { getAdminScholarships } from '../../api';
 import { formatDate, formatDateTime, getErrorMessage } from '../../utils/format';
-import { getNoticeStatus, noticeStatusMeta } from './scholarshipStatus';
+import { getNoticeStatus, getProcessingMeta, noticeStatusMeta } from './scholarshipStatus';
 
 const statusFilterOptions = [
   { value: 'all', label: '전체 상태' },
   { value: 'open', label: '모집중' },
   { value: 'closed', label: '마감' },
-  { value: 'failed', label: '처리 실패' },
+  { value: 'failed', label: 'AI 처리 실패' },
   { value: 'unknown', label: '기간 미정' },
+  { value: 'processing', label: 'AI 처리 대기·중' },
 ];
+
+// 목록에서는 모집 기간 상태와 AI 처리 상태를 칸을 나눠 보여 준다.
+const getPeriodStatus = (notice) => getNoticeStatus({ ...notice, processingStatus: null });
+
+const matchesStatus = (notice, filter) => {
+  if (filter === 'all') return true;
+  if (filter === 'failed') return notice.processingStatus === 'FAILED';
+  if (filter === 'processing') return ['PENDING', 'PROCESSING'].includes(notice.processingStatus);
+  return getPeriodStatus(notice) === filter;
+};
 
 function AdminNoticesPage() {
   const [notices, setNotices] = useState([]);
@@ -25,6 +36,7 @@ function AdminNoticesPage() {
   useEffect(() => {
     let ignore = false;
 
+    // 서버 최대 size가 100이라 한 번에 불러온다. (현재 공고 수가 적어 검색·필터는 화면에서 처리)
     getAdminScholarships({ page: 0, size: 100 })
       .then((result) => {
         if (!ignore) setNotices(result.items);
@@ -47,8 +59,7 @@ function AdminNoticesPage() {
 
     return notices.filter((notice) => {
       const matchKeyword = !trimmed || notice.title.includes(trimmed);
-      const matchStatus =
-        statusFilter === 'all' || getNoticeStatus(notice) === statusFilter;
+      const matchStatus = matchesStatus(notice, statusFilter);
 
       return matchKeyword && matchStatus;
     });
@@ -84,11 +95,12 @@ function AdminNoticesPage() {
 
       {/* 공고 테이블 */}
       <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
-        <table className="w-full min-w-[640px] text-left text-sm">
+        <table className="w-full min-w-[720px] text-left text-sm">
           <thead className="border-b border-gray-200 bg-gray-50 text-gray-600">
             <tr>
               <th className="px-4 py-3 font-semibold">제목</th>
-              <th className="px-4 py-3 font-semibold">상태</th>
+              <th className="px-4 py-3 font-semibold">모집</th>
+              <th className="px-4 py-3 font-semibold">AI 처리</th>
               <th className="px-4 py-3 font-semibold">마감 일시</th>
               <th className="px-4 py-3 font-semibold">수집일</th>
               <th className="px-4 py-3 font-semibold text-right">관리</th>
@@ -98,7 +110,8 @@ function AdminNoticesPage() {
             {!isLoading &&
               !loadError &&
               filteredNotices.map((notice) => {
-                const meta = noticeStatusMeta[getNoticeStatus(notice)];
+                const meta = noticeStatusMeta[getPeriodStatus(notice)];
+                const processing = getProcessingMeta(notice.processingStatus);
 
                 return (
                   <tr
@@ -108,6 +121,9 @@ function AdminNoticesPage() {
                     <td className="px-4 py-3 font-medium text-gray-900">{notice.title}</td>
                     <td className="px-4 py-3">
                       <Badge variant={meta.badge}>{meta.label}</Badge>
+                    </td>
+                    <td className="px-4 py-3">
+                      <Badge variant={processing.badge}>{processing.label}</Badge>
                     </td>
                     <td className="px-4 py-3 text-gray-600">
                       {formatDateTime(notice.applicationEndAt)}
@@ -128,7 +144,7 @@ function AdminNoticesPage() {
             {(isLoading || loadError || filteredNotices.length === 0) && (
               <tr>
                 <td
-                  colSpan={5}
+                  colSpan={6}
                   className={`px-4 py-10 text-center ${loadError ? 'text-red-600' : 'text-gray-400'}`}
                 >
                   {isLoading

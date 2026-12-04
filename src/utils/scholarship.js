@@ -32,3 +32,21 @@ export const getDday = (iso, now = Date.now()) => {
   if (Date.parse(iso) < now) return null;
   return diff === 0 ? 'D-Day' : `D-${diff}`;
 };
+
+// 확인 필요 조건(reasonCode)별 안내 문구. 학생에게 정보 입력을 안내하는 건 PROFILE_VALUE_MISSING일 때만.
+// - UNSUPPORTED_RULE: 복합 조건 등 자동 판정이 어려움 → 공고 확인 안내
+// - REQUIREMENTS_INCOMPLETE: 공고에서 자격조건을 다 추출하지 못함
+export const getConditionMessage = (condition) => {
+  switch (condition.reasonCode) {
+    case 'CONDITION_NOT_MET':
+      return null;
+    case 'UNSUPPORTED_RULE':
+      return '공고의 자격조건을 확인해 주세요.';
+    case 'REQUIREMENTS_INCOMPLETE':
+      return condition.message || '공고에서 자격조건을 모두 확인하지 못했어요. 공고 원문을 확인해 주세요.';
+    case 'PROFILE_VALUE_MISSING':
+      return condition.message || '학생 정보에 이 항목을 입력하면 더 정확히 판정할 수 있어요.';
+    default:
+      return condition.message ?? null;
+  }
+};

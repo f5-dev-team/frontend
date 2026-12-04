@@ -15,9 +15,9 @@ import Alert from '../../components/Alert';
 import Modal from '../../components/Modal';
 
 import {
+  collegeGroups,
+  departmentByCode,
   departmentsByCollege,
-  globalColleges,
-  medicalColleges,
 } from '../../data/departments';
 import { getStudentProfile, saveStudentProfile } from '../../api';
 import useAuthStore from '../../store/useAuthStore';
@@ -158,23 +158,15 @@ const toOptions = (items) =>
     label: item,
   }));
 
-// 캠퍼스별 대학 목록
-const collegeGroups = [
-  {
-    label: '글로벌캠퍼스 (G)',
-    options: toOptions(globalColleges),
-  },
-  {
-    label: '메디컬캠퍼스 (M)',
-    options: toOptions(medicalColleges),
-  },
-];
-
-// 학년 선택 목록
-const gradeOptions = [1, 2, 3, 4].map((grade) => ({
-  value: String(grade),
-  label: `${grade}학년`,
-}));
+// 학년 선택 목록: 선택한 학과의 최대 학년까지 (학과 선택 전에는 4학년까지)
+const DEFAULT_MAX_GRADE = 4;
+const getMaxGrade = (departmentCode) =>
+  departmentByCode[departmentCode]?.maxGrade ?? DEFAULT_MAX_GRADE;
+const toGradeOptions = (maxGrade) =>
+  Array.from({ length: maxGrade }, (_, index) => ({
+    value: String(index + 1),
+    label: `${index + 1}학년`,
+  }));
 
 // 학적 상태 선택 목록
 const enrollmentOptions = toOptions([
@@ -396,13 +388,11 @@ function ProfilePage() {
           return;
         }
 
-        const department = profile.department ?? '';
+        // 학과는 서비스 코드(departmentCode)로 저장되어 있다.
+        const department = profile.departmentCode ?? '';
 
         const college =
-          Object.keys(departmentsByCollege).find(
-            (name) =>
-              departmentsByCollege[name].includes(department)
-          ) ?? '';
+          departmentByCode[department]?.college ?? '';
 
         const address = profile.residenceAddress ?? '';
 
@@ -506,6 +496,20 @@ function ProfilePage() {
     clearMessages();
   };
 
+  // 학과 변경 시 그 학과의 최대 학년을 넘는 학년은 초기화
+  const handleDepartmentChange = (value) => {
+    setForm((previous) => ({
+      ...previous,
+      department: value,
+      grade:
+        Number(previous.grade) > getMaxGrade(value)
+          ? ''
+          : previous.grade,
+    }));
+
+    clearMessages();
+  };
+
   // 시·도 변경 시 기존 시·군·구 초기화
   const handleProvinceChange = (value) => {
     setForm((previous) => ({
@@ -527,9 +531,20 @@ function ProfilePage() {
     form.age !== '' &&
     !validateAge(form.age);
 
-  // 선택한 대학에 해당하는 학과 목록
+  // 선택한 대학에 해당하는 학과 목록 (value는 서비스 코드, label은 표시명)
   const availableDepartments =
     departmentsByCollege[form.college] || [];
+
+  const departmentOptions = availableDepartments.map(
+    (department) => ({
+      value: department.code,
+      label: department.name,
+    })
+  );
+
+  const gradeOptions = toGradeOptions(
+    getMaxGrade(form.department)
+  );
 
   // 선택한 시·도에 해당하는 시·군·구 목록
   const availableDistricts =
@@ -586,7 +601,11 @@ function ProfilePage() {
     }
 
     // 대학 및 학과 일치 여부 검사
-    if (!availableDepartments.includes(form.department)) {
+    if (
+      !availableDepartments.some(
+        (department) => department.code === form.department
+      )
+    ) {
       setFormError(
         '선택한 소속 대학에 해당하는 학과를 선택해 주세요.'
       );
@@ -629,7 +648,7 @@ function ProfilePage() {
     setIsSaving(true);
     try {
       await saveStudentProfile({
-        department: form.department,
+        departmentCode: form.department,
         grade: Number(form.grade),
         enrollmentStatus: ENROLLMENT_CODES[form.enrollment] ?? null,
         cumulativeGpa: Math.round(convertTo45(form.totalGpa, form.totalScale) * 100) / 100,
@@ -755,15 +774,12 @@ function ProfilePage() {
                       id="department"
                       required
                       disabled={!form.college}
-                      options={toOptions(
-                        availableDepartments
-                      )}
+                      options={departmentOptions}
                       placeholder="학과 및 전공을 선택하세요"
                       placeholderDisabled={false}
                       value={form.department}
                       onChange={(event) =>
-                        updateField(
-                          'department',
+                        handleDepartmentChange(
                           event.target.value
                         )
                       }

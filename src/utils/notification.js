@@ -1,3 +1,5 @@
+import { formatDate } from './format';
+
 // 알림 종류(API-011 type)별 표시 정보
 export const NOTIFICATION_TYPES = {
   NEW_SCHOLARSHIP: { label: '신규 공고', icon: '📢', color: 'bg-blue-100 text-blue-700' },
@@ -16,5 +18,5 @@ export const formatRelativeTime = (iso, now = Date.now()) => {
   if (diffMinutes < 60) return `${diffMinutes}분 전`;
   if (diffMinutes < 60 * 24) return `${Math.floor(diffMinutes / 60)}시간 전`;
   if (diffMinutes < 60 * 24 * 7) return `${Math.floor(diffMinutes / (60 * 24))}일 전`;
-  return iso.slice(0, 10);
+  return formatDate(iso);
 };
