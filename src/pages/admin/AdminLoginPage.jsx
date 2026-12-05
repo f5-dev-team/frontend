@@ -25,7 +25,7 @@ function AdminLoginPage() {
       return;
     }
 
-    // API-012 관리자 로그인 (Mock: admin@gachon.ac.kr / Admin1234!)
+    // API-012 관리자 로그인 (Mock 계정은 src/api/mockData.js 참고)
     setIsSubmitting(true);
     try {
       const session = await adminLogin({ email: adminId.trim(), password });
@@ -54,7 +54,7 @@ function AdminLoginPage() {
             label="이메일"
             type="email"
             autoComplete="username"
-            placeholder="admin@gachon.ac.kr"
+            placeholder="관리자 이메일"
             required
             value={adminId}
             onChange={(event) => {
