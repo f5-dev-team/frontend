@@ -16,6 +16,25 @@ const statusFilterOptions = [
   { value: 'processing', label: 'AI 처리 대기·중' },
 ];
 
+const sortOptions = [
+  { value: 'collectedDesc', label: '수집일 최신순' },
+  { value: 'deadlineAsc', label: '마감 임박순' },
+  { value: 'deadlineDesc', label: '마감일 늦은순' },
+];
+
+const toTime = (value) => (value ? new Date(value).getTime() : null);
+
+// 마감일이 없는 공고는 어느 정렬이든 맨 뒤로 보낸다.
+const compareNotices = (sortKey) => (a, b) => {
+  if (sortKey === 'collectedDesc') return (toTime(b.collectedAt) ?? 0) - (toTime(a.collectedAt) ?? 0);
+  const aEnd = toTime(a.applicationEndAt);
+  const bEnd = toTime(b.applicationEndAt);
+  if (aEnd === null && bEnd === null) return 0;
+  if (aEnd === null) return 1;
+  if (bEnd === null) return -1;
+  return sortKey === 'deadlineAsc' ? aEnd - bEnd : bEnd - aEnd;
+};
+
 // 목록에서는 모집 기간 상태와 AI 처리 상태를 칸을 나눠 보여 준다.
 const getPeriodStatus = (notice) => getNoticeStatus({ ...notice, processingStatus: null });
 
@@ -32,6 +51,7 @@ function AdminNoticesPage() {
   const [loadError, setLoadError] = useState('');
   const [keyword, setKeyword] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [sortKey, setSortKey] = useState('collectedDesc');
 
   useEffect(() => {
     let ignore = false;
@@ -62,8 +82,23 @@ function AdminNoticesPage() {
       const matchStatus = matchesStatus(notice, statusFilter);
 
       return matchKeyword && matchStatus;
-    });
-  }, [notices, keyword, statusFilter]);
+    }).sort(compareNotices(sortKey));
+  }, [notices, keyword, statusFilter, sortKey]);
+
+  // 요약 카드 숫자 (검색어와 상관없이 전체 공고 기준)
+  const summaryCards = useMemo(
+    () => [
+      { filter: 'all', label: '전체 공고', tone: 'text-gray-900' },
+      { filter: 'open', label: '모집중', tone: 'text-blue-600' },
+      { filter: 'closed', label: '마감', tone: 'text-gray-500' },
+      { filter: 'processing', label: 'AI 처리 대기·중', tone: 'text-amber-600' },
+      { filter: 'failed', label: 'AI 처리 실패', tone: 'text-red-600' },
+    ].map((card) => ({
+      ...card,
+      count: notices.filter((notice) => matchesStatus(notice, card.filter)).length,
+    })),
+    [notices],
+  );
 
   return (
     <main className="min-h-screen bg-slate-50 p-6 sm:p-8">
@@ -74,8 +109,27 @@ function AdminNoticesPage() {
         </p>
       </div>
 
-      {/* 검색/필터 */}
-      <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-[1fr_200px]">
+      {/* 요약 카드 (누르면 해당 상태로 필터) */}
+      {!isLoading && !loadError && (
+        <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
+          {summaryCards.map((card) => (
+            <button
+              key={card.filter}
+              type="button"
+              onClick={() => setStatusFilter(card.filter)}
+              className={`rounded-xl border bg-white px-4 py-3 text-left transition hover:border-blue-300 ${
+                statusFilter === card.filter ? 'border-blue-500 ring-1 ring-blue-500' : 'border-gray-200'
+              }`}
+            >
+              <p className="whitespace-nowrap text-xs font-medium text-gray-500">{card.label}</p>
+              <p className={`mt-1 text-2xl font-bold ${card.tone}`}>{card.count}</p>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* 검색/필터/정렬 */}
+      <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-[1fr_180px_180px]">
         <Field
           id="search"
           label="검색"
@@ -90,6 +144,13 @@ function AdminNoticesPage() {
           placeholder="전체 상태"
           value={statusFilter}
           onChange={(event) => setStatusFilter(event.target.value)}
+        />
+        <Select
+          id="sortKey"
+          label="정렬"
+          options={sortOptions}
+          value={sortKey}
+          onChange={(event) => setSortKey(event.target.value)}
         />
       </div>
 
