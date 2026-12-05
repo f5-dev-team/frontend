@@ -98,11 +98,11 @@ function AdminNoticesPage() {
         <table className="w-full min-w-[720px] text-left text-sm">
           <thead className="border-b border-gray-200 bg-gray-50 text-gray-600">
             <tr>
-              <th className="px-4 py-3 font-semibold">제목</th>
-              <th className="px-4 py-3 font-semibold">모집</th>
-              <th className="px-4 py-3 font-semibold">AI 처리</th>
-              <th className="px-4 py-3 font-semibold">마감 일시</th>
-              <th className="px-4 py-3 font-semibold">수집일</th>
+              <th className="whitespace-nowrap px-4 py-3 font-semibold">제목</th>
+              <th className="whitespace-nowrap px-4 py-3 font-semibold">모집</th>
+              <th className="whitespace-nowrap px-4 py-3 font-semibold">AI 처리</th>
+              <th className="whitespace-nowrap px-4 py-3 font-semibold">마감 일시</th>
+              <th className="whitespace-nowrap px-4 py-3 font-semibold">수집일</th>
               <th className="px-4 py-3 font-semibold text-right">관리</th>
             </tr>
           </thead>
@@ -118,17 +118,17 @@ function AdminNoticesPage() {
                     key={notice.scholarshipId}
                     className="border-b border-gray-100 last:border-0 hover:bg-gray-50"
                   >
-                    <td className="px-4 py-3 font-medium text-gray-900">{notice.title}</td>
+                    <td className="break-keep px-4 py-3 font-medium text-gray-900">{notice.title}</td>
                     <td className="px-4 py-3">
                       <Badge variant={meta.badge}>{meta.label}</Badge>
                     </td>
                     <td className="px-4 py-3">
                       <Badge variant={processing.badge}>{processing.label}</Badge>
                     </td>
-                    <td className="px-4 py-3 text-gray-600">
+                    <td className="whitespace-nowrap px-4 py-3 text-gray-600">
                       {formatDateTime(notice.applicationEndAt)}
                     </td>
-                    <td className="px-4 py-3 text-gray-600">{formatDate(notice.collectedAt)}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-gray-600">{formatDate(notice.collectedAt)}</td>
                     <td className="px-4 py-3 text-right">
                       <Link
                         to={`/admin/notices/${notice.scholarshipId}`}
