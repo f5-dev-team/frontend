@@ -1,5 +1,4 @@
 import axios from 'axios';
-import { mockAdapter } from './mockAdapter';
 
 // 공용 axios 인스턴스 — 모든 API 요청은 이 인스턴스를 통해서 보냅니다.
 //
@@ -18,7 +17,11 @@ const api = axios.create({
   baseURL,
   timeout: 15000,
   headers: { 'Content-Type': 'application/json' },
-  ...(USE_MOCK && { adapter: mockAdapter }),
+  // Mock은 USE_MOCK일 때만 불러온다. 운영 빌드(VITE_USE_MOCK=false)에서는 이 코드가 빠져서
+  // 더미 계정·데이터가 배포 파일에 들어가지 않는다.
+  ...(USE_MOCK && {
+    adapter: (config) => import('./mockAdapter').then(({ mockAdapter }) => mockAdapter(config)),
+  }),
 });
 
 // 로그인 후 토큰을 넘기면 모든 요청에 자동으로 붙습니다. null을 넘기면 제거합니다.
