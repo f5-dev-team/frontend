@@ -1,16 +1,27 @@
 import axios from 'axios';
-import { mockAdapter } from './mockAdapter';
 
 // 공용 axios 인스턴스 — 모든 API 요청은 이 인스턴스를 통해서 보냅니다.
-// baseURL은 .env 파일의 VITE_API_BASE_URL 값을 사용하고,
-// 값이 없으면 '/api/v1'을 기본값으로 씁니다. (.env.example 참고)
-// VITE_USE_MOCK=true 이면 실제 서버 대신 더미 데이터로 응답합니다.
-// 백엔드가 준비되기 전이라 값이 없으면 Mock을 기본으로 씁니다. 실제 서버를 쓰려면 false로 두세요.
+//
+// 환경변수 (.env.example 참고, Vercel에서는 Project Settings > Environment Variables)
+// - VITE_API_BASE_URL: 백엔드 주소 + /api/v1
+//     운영: https://janghakfit-api.duckdns.org/api/v1
+// - VITE_USE_MOCK: true면 실제 서버 대신 더미 데이터(mockAdapter)로 응답합니다.
+//     값을 비워 두면, VITE_API_BASE_URL이 없을 때만 Mock을 씁니다.
+const baseURL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+const mockFlag = import.meta.env.VITE_USE_MOCK;
+
+export const USE_MOCK =
+  mockFlag === undefined || mockFlag === '' ? !import.meta.env.VITE_API_BASE_URL : mockFlag === 'true';
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || '/api/v1',
-  timeout: 10000,
+  baseURL,
+  timeout: 15000,
   headers: { 'Content-Type': 'application/json' },
-  ...((import.meta.env.VITE_USE_MOCK ?? 'true') === 'true' && { adapter: mockAdapter }),
+  // Mock은 USE_MOCK일 때만 불러온다. 운영 빌드(VITE_USE_MOCK=false)에서는 이 코드가 빠져서
+  // 더미 계정·데이터가 배포 파일에 들어가지 않는다.
+  ...(USE_MOCK && {
+    adapter: (config) => import('./mockAdapter').then(({ mockAdapter }) => mockAdapter(config)),
+  }),
 });
 
 // 로그인 후 토큰을 넘기면 모든 요청에 자동으로 붙습니다. null을 넘기면 제거합니다.

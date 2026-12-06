@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Badge, Button, Field } from '../../components/ui';
 import { Modal } from '../../components/Modal';
+import DocumentLink from '../../components/DocumentLink';
 import { getAdminScholarship, updateAdminScholarship } from '../../api';
 import { formatDateTime, getErrorMessage } from '../../utils/format';
 import { getNoticeStatus, noticeStatusMeta } from './scholarshipStatus';
@@ -193,9 +194,20 @@ function AdminNoticeDetailPage() {
           </DetailRow>
           <DetailRow label="상세 설명">{notice.description}</DetailRow>
           <DetailRow label="첨부 문서">
-            {notice.documents.length > 0
-              ? notice.documents.map((doc) => `${doc.fileName} (${doc.fileType})`).join(', ')
-              : null}
+            {notice.documents.length > 0 ? (
+              <div className="flex flex-col">
+                {notice.documents.map((doc) => (
+                  <DocumentLink
+                    key={doc.documentId}
+                    scholarshipId={notice.scholarshipId}
+                    documentId={doc.documentId}
+                    fileName={doc.fileName}
+                    fileType={doc.fileType}
+                    admin
+                  />
+                ))}
+              </div>
+            ) : null}
           </DetailRow>
           <DetailRow label="공고 원문">
             <a

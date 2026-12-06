@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { getScholarshipDocument } from '../api';
+import { getAdminScholarshipDocument, getScholarshipDocument } from '../api';
 import { getErrorMessage } from '../utils/format';
 
 export default function DocumentLink({
@@ -7,6 +7,7 @@ export default function DocumentLink({
   documentId,
   fileName,
   fileType,
+  admin = false, // 관리자 화면에서는 관리자 첨부 API(API-018)를 쓴다
 }) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
@@ -38,7 +39,8 @@ export default function DocumentLink({
     setIsLoading(true);
 
     try {
-      const document = await getScholarshipDocument(
+      const fetchDocument = admin ? getAdminScholarshipDocument : getScholarshipDocument;
+      const document = await fetchDocument(
         scholarshipId,
         documentId
       );

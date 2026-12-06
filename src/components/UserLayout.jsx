@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 import Header from './Header';
 import NotificationBell from './NotificationBell';
+import ScholarshipActionMenu from './ScholarshipActionMenu';
 import { ConfirmModal } from './Modal';
 import useAuthStore from '../store/useAuthStore';
 
@@ -42,6 +43,7 @@ function UserLayout() {
         actions={
           isMember && (
             <>
+              <ScholarshipActionMenu />
               <NotificationBell />
               <button
                 type="button"

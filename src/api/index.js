@@ -1,7 +1,23 @@
 import api from './axiosInstance';
 
+// 서버가 sourceUrl을 '<https://...>'처럼 꺾쇠로 감싸 보낼 때가 있어 앞뒤 < >를 뗀다.
+// (관리자 화면 등 normalizeSourceUrl을 거치지 않는 곳도 안전하게)
+const cleanUrl = (url) =>
+  typeof url === 'string' ? url.trim().replace(/^<+\s*/, '').replace(/\s*>+$/, '') : url;
+
+const cleanSourceUrls = (value) => {
+  if (Array.isArray(value)) return value.map(cleanSourceUrls);
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [
+      key,
+      key === 'sourceUrl' || key === 'downloadUrl' ? cleanUrl(item) : cleanSourceUrls(item),
+    ]),
+  );
+};
+
 // API 성공 응답에서 data 추출
-const unwrap = (response) => response.data.data;
+const unwrap = (response) => cleanSourceUrls(response.data.data);
 
 // 사용자 API
 
