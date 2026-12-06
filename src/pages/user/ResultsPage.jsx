@@ -22,10 +22,12 @@ import ScholarshipModal from '../../components/ScholarshipModal';
 import ResultCard from '../../components/results/ResultCard';
 import EvidenceModal from '../../components/results/EvidenceModal';
 import TopRecommendations from '../../components/results/TopRecommendations';
+import ScholarshipActionButtons from '../../components/ScholarshipActionButtons';
 
 import { Button } from '../../components/ui';
 
 import useScholarshipDetails from '../../hooks/useScholarshipDetails';
+import useScholarshipActions from '../../hooks/useScholarshipActions';
 
 import {
   getAnalysis,
@@ -132,7 +134,6 @@ const STEP_TEXT = {
 const toArray = (value) =>
   Array.isArray(value) ? value : [];
 
-
 // 추천 결과 전체 페이지 조회
 async function loadAllRecommendations(
   analysisId,
@@ -191,13 +192,38 @@ async function loadAllRecommendations(
   return allItems;
 }
 
-
 // 추천 결과가 없을 때 안내
 function EmptyResults({
   analysis,
   filter,
   totalItems,
+  hiddenItemsCount = 0,
 }) {
+  // 현재 분석 결과의 모든 공고를 숨긴 경우
+  if (
+    totalItems === 0 &&
+    hiddenItemsCount > 0
+  ) {
+    return (
+      <Card className="px-5 py-12 text-center">
+        <h3 className="font-bold text-gray-800">
+          모든 추천 공고를 숨겼어요
+        </h3>
+
+        <p className="mt-3 text-sm leading-relaxed text-gray-600">
+          현재 분석 결과에서 {hiddenItemsCount}개의
+          장학금 공고를 숨겼어요.
+        </p>
+
+        <p className="mt-2 text-sm leading-relaxed text-gray-500">
+          상단의 숨긴 공고 메뉴에서 공고를
+          복구하면 다시 확인할 수 있어요.
+        </p>
+      </Card>
+    );
+  }
+
+  // 선택한 판정 상태에 해당하는 공고가 없는 경우
   if (totalItems > 0) {
     return (
       <Card className="py-10 text-center">
@@ -306,6 +332,7 @@ function ResultsPage() {
   const [analysis, setAnalysis] =
     useState(null);
 
+  // 서버에서 받은 원본 추천 결과
   const [items, setItems] =
     useState([]);
 
@@ -328,6 +355,11 @@ function ResultsPage() {
   const accessToken = useAuthStore(
     (state) => state.accessToken
   );
+
+  // 북마크 및 숨기기 상태 관리
+  const {
+    filterVisibleItems,
+  } = useScholarshipActions();
 
   const runRef = useRef(0);
 
@@ -688,8 +720,19 @@ function ResultsPage() {
     };
   }, [runAnalysis]);
 
-  // 판정 상태별 개수
-  const counts = items.reduce(
+  // 숨긴 공고를 제외한 추천 대상
+  // 원본 items는 유지하여 복구 시 즉시 다시 표시
+  const activeItems = useMemo(
+    () => filterVisibleItems(items),
+    [items, filterVisibleItems]
+  );
+
+  // 현재 분석 결과에 포함된 숨긴 공고 개수
+  const hiddenItemsCount =
+    items.length - activeItems.length;
+
+  // 숨긴 공고를 제외한 판정 상태별 개수
+  const counts = activeItems.reduce(
     (acc, item) => {
       const status =
         ELIGIBILITY[
@@ -707,8 +750,11 @@ function ResultsPage() {
   );
 
   // 공고 상세로 조건 충족도 계산
+  // 숨긴 공고를 복구할 때 기존 상세 정보 재사용
   const scholarshipIds = useMemo(
-    () => items.map((item) => item.scholarshipId),
+    () => items.map(
+      (item) => item.scholarshipId
+    ),
     [items]
   );
 
@@ -724,9 +770,9 @@ function ResultsPage() {
   const scoreOf = (item) =>
     getFitScore(item, fulfillmentOf(item));
 
-  // 1·2·3순위
+  // 숨긴 공고를 제외한 1·2·3순위
   const topItems = pickTopRecommendations(
-    items,
+    activeItems,
     scoreOf
   );
 
@@ -737,11 +783,11 @@ function ResultsPage() {
     ])
   );
 
-  // 선택한 필터·정렬에 해당하는 결과
+  // 숨긴 공고 제외 후 판정 상태 필터 및 정렬 적용
   const visibleItems = sortRecommendations(
     filter === 'ALL'
-      ? items
-      : items.filter((item) => {
+      ? activeItems
+      : activeItems.filter((item) => {
           const status =
             ELIGIBILITY[
               item.eligibilityStatus
@@ -870,17 +916,6 @@ function ResultsPage() {
       {/* 분석 완료 */}
       {step === 'DONE' && (
         <>
-          {/* 1·2·3순위 추천 */}
-          <TopRecommendations
-            items={topItems}
-            fulfillmentOf={fulfillmentOf}
-            scoreOf={scoreOf}
-            onOpenEvidence={setEvidenceItem}
-            onOpenDetail={(item) =>
-              setDetailId(item.scholarshipId)
-            }
-          />
-
           {/* 판정 상태별 개수 */}
           <div className="mb-6 grid grid-cols-3 gap-3">
             {[
@@ -910,6 +945,17 @@ function ResultsPage() {
               </button>
             ))}
           </div>
+
+          {/* 1·2·3순위 추천 */}
+          <TopRecommendations
+            items={topItems}
+            fulfillmentOf={fulfillmentOf}
+            scoreOf={scoreOf}
+            onOpenEvidence={setEvidenceItem}
+            onOpenDetail={(item) =>
+              setDetailId(item.scholarshipId)
+            }
+          />
 
           {/* 분석에서 제외된 공고 */}
           {analysis?.excludedCount > 0 && (
@@ -946,66 +992,76 @@ function ResultsPage() {
 
           {/* 판정 결과 필터 · 정렬 */}
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div
-            role="tablist"
-            aria-label="판정 결과"
-            className="flex flex-wrap gap-2"
-          >
-            {FILTERS.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                role="tab"
-                aria-selected={
-                  filter === option.value
-                }
-                onClick={() =>
-                  setFilter(option.value)
-                }
-                className={`rounded-full px-4 py-1.5 text-sm font-semibold ${
-                  filter === option.value
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-white text-gray-700 ring-1 ring-gray-300 hover:bg-gray-50'
-                }`}
-              >
-                {option.label}
-
-                {option.value !== 'ALL' &&
-                  ` ${counts[option.value] ?? 0}`}
-              </button>
-            ))}
-          </div>
-
-          <label className="flex items-center gap-2 text-sm text-gray-600">
-            <span className="sr-only sm:not-sr-only">
-              정렬
-            </span>
-
-            <select
-              value={sort}
-              onChange={(event) =>
-                setSort(event.target.value)
-              }
-              className="min-h-[38px] rounded-lg border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-700"
+            <div
+              role="tablist"
+              aria-label="판정 결과"
+              className="flex flex-wrap gap-2"
             >
-              {SORT_OPTIONS.map((option) => (
-                <option
+              {FILTERS.map((option) => (
+                <button
                   key={option.value}
-                  value={option.value}
+                  type="button"
+                  role="tab"
+                  aria-selected={
+                    filter === option.value
+                  }
+                  onClick={() =>
+                    setFilter(option.value)
+                  }
+                  className={`rounded-full px-4 py-1.5 text-sm font-semibold ${
+                    filter === option.value
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-white text-gray-700 ring-1 ring-gray-300 hover:bg-gray-50'
+                  }`}
                 >
                   {option.label}
-                </option>
+
+                  {option.value !== 'ALL' &&
+                    ` ${counts[option.value] ?? 0}`}
+                </button>
               ))}
-            </select>
-          </label>
+            </div>
+
+            <label className="flex items-center gap-2 text-sm text-gray-600">
+              <span className="sr-only sm:not-sr-only">
+                정렬
+              </span>
+
+              <select
+                value={sort}
+                onChange={(event) =>
+                  setSort(event.target.value)
+                }
+                className="min-h-[38px] rounded-lg border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-700"
+              >
+                {SORT_OPTIONS.map((option) => (
+                  <option
+                    key={option.value}
+                    value={option.value}
+                  >
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
+
+          {/* 사용자가 숨긴 공고 안내 */}
+          {hiddenItemsCount > 0 && (
+            <p className="mb-4 text-xs leading-relaxed text-gray-500">
+              숨긴 공고 {hiddenItemsCount}개는
+              추천 목록과 순위에서 제외되었어요.
+              상단 숨긴 공고 메뉴에서 복구할 수 있어요.
+            </p>
+          )}
 
           {/* 추천 결과 목록 */}
           {visibleItems.length === 0 ? (
             <EmptyResults
               analysis={analysis}
               filter={filter}
-              totalItems={items.length}
+              totalItems={activeItems.length}
+              hiddenItemsCount={hiddenItemsCount}
             />
           ) : (
             <div className="flex flex-col gap-4">
@@ -1020,6 +1076,11 @@ function ResultsPage() {
                   onOpenEvidence={setEvidenceItem}
                   onOpenDetail={(target) =>
                     setDetailId(target.scholarshipId)
+                  }
+                  actions={
+                    <ScholarshipActionButtons
+                      scholarship={item}
+                    />
                   }
                 />
               ))}

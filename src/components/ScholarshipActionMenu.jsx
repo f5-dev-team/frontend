@@ -60,7 +60,7 @@ function ScholarshipActionMenuContent() {
 
   return (
     <>
-      <div className="flex items-center gap-1">
+      <div className="flex h-10 shrink-0 items-center gap-3">
 
         {/* 숨긴 공고 메뉴 */}
         <button

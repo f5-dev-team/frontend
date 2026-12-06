@@ -34,8 +34,8 @@ function BellIcon({
       className={className}
       aria-hidden="true"
     >
-      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
-      <path d="M10 21h4" />
+      <path d="M18 9a6 6 0 0 0-12 0c0 5-1.5 7-3 8h18c-1.5-1-3-3-3-8" />
+      <path d="M10 20a2 2 0 0 0 4 0" />
     </svg>
   );
 }
@@ -127,7 +127,7 @@ export default function NotificationBell() {
   return (
     <div
       ref={wrapperRef}
-      className="relative flex shrink-0 items-center"
+      className="relative flex h-10 w-10 shrink-0 items-center justify-center"
     >
       <button
         type="button"
