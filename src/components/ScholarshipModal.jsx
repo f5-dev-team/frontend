@@ -12,13 +12,33 @@ import {
 } from '../utils/format';
 
 import {
+  ELIGIBILITY,
   getDday,
   normalizeSourceUrl,
 } from '../utils/scholarship';
 
+import { getConditionStatuses } from '../utils/recommendation';
+
+// 추천 결과가 함께 오면 조건마다 판정 색을 입힌다.
+const CONDITION_TONE = {
+  MET: {
+    icon: '✓',
+    className: 'border-green-200 bg-green-50 text-green-800',
+  },
+  NOT_MET: {
+    icon: '✕',
+    className: 'border-orange-200 bg-orange-50 text-orange-800',
+  },
+  NEEDS_REVIEW: {
+    icon: '?',
+    className: 'border-gray-200 bg-gray-50 text-gray-700',
+  },
+};
+
 // 장학금 공고 상세 (API-009)
 export default function ScholarshipModal({
   scholarshipId,
+  item = null,
   onClose,
 }) {
   const [state, setState] = useState({
@@ -74,11 +94,16 @@ export default function ScholarshipModal({
     scholarship?.sourceUrl
   );
 
-  const requirements = Array.isArray(
-    scholarship?.requirements
-  )
-    ? scholarship.requirements
-    : [];
+  const requirements = item && scholarship
+    ? getConditionStatuses(item, scholarship)
+    : Array.isArray(scholarship?.requirements)
+      ? scholarship.requirements
+      : [];
+
+  const eligibility = item
+    ? ELIGIBILITY[item.eligibilityStatus] ??
+      ELIGIBILITY.NEEDS_REVIEW
+    : null;
 
   // 첨부파일 목록
   const documents = Array.isArray(
@@ -109,6 +134,15 @@ export default function ScholarshipModal({
       {scholarship && (
         <div className="space-y-4 text-sm text-gray-700">
           <div>
+            {eligibility && (
+              <Badge
+                variant={eligibility.badge}
+                className="mb-2"
+              >
+                내 판정: {eligibility.label}
+              </Badge>
+            )}
+
             <h3 className="text-lg font-bold text-gray-900">
               {scholarship.title}
             </h3>
@@ -160,7 +194,44 @@ export default function ScholarshipModal({
               지원 조건
             </p>
 
-            {requirements.length > 0 ? (
+            {requirements.length > 0 && item ? (
+              <ul className="space-y-2">
+                {requirements.map(
+                  (condition, index) => {
+                    const tone =
+                      CONDITION_TONE[condition.status];
+
+                    return (
+                      <li
+                        key={
+                          condition.conditionId ??
+                          index
+                        }
+                        className={`flex gap-2 rounded-lg border px-3 py-2 ${tone.className}`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="font-bold"
+                        >
+                          {tone.icon}
+                        </span>
+
+                        <span className="min-w-0 break-words">
+                          {condition.description ??
+                            '세부 조건 확인 필요'}
+
+                          {condition.required === false && (
+                            <span className="ml-1 opacity-60">
+                              (우대)
+                            </span>
+                          )}
+                        </span>
+                      </li>
+                    );
+                  }
+                )}
+              </ul>
+            ) : requirements.length > 0 ? (
               <ul className="list-inside list-disc space-y-1">
                 {requirements.map(
                   (condition, index) => (
