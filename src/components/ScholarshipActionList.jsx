@@ -6,6 +6,7 @@ import { BookmarkIcon, EyeOffIcon } from './ScholarshipActionButtons';
 
 import useScholarshipActions from '../hooks/useScholarshipActions';
 import { formatDate } from '../utils/format';
+import { deadlineBadge } from '../utils/deadline';
 
 // 복구 아이콘
 function RestoreIcon() {
@@ -77,31 +78,53 @@ export default function ScholarshipActionList({ mode = 'BOOKMARKED' }) {
     removeBookmark(item.scholarshipId);
   };
 
-  const title = isBookmarkMode ? '북마크한 공고' : '숨긴 공고';
-  const activeCount = isBookmarkMode ? bookmarkedItems.length : hiddenItems.length;
-
+  
   return (
     <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-      <div className="flex items-center gap-2">
-        {isBookmarkMode ? (
-          <BookmarkIcon filled className="h-6 w-6 text-blue-600" />
-        ) : (
-          <EyeOffIcon className="h-6 w-6 text-gray-600" />
-        )}
-        <h1 className="text-2xl font-bold text-gray-900">
-          {title}
-          <span className="ml-2 text-blue-600">{activeCount}개</span>
-        </h1>
-      </div>
+      <p className="text-sm font-semibold text-blue-600">MY SCHOLARSHIPS</p>
+      <h1 className="mt-1 text-2xl font-bold text-gray-900 sm:text-3xl">내 공고 관리</h1>
 
-      <p className="mt-2 text-sm text-gray-500">
+      {/* 북마크 / 숨긴 공고 탭 */}
+      <nav aria-label="공고 관리 메뉴" className="mt-5 flex gap-2 border-b border-gray-200">
+        {[
+          { to: '/bookmarks', label: '북마크한 공고', count: bookmarkedItems.length, active: isBookmarkMode, icon: 'bookmark' },
+          { to: '/hidden', label: '숨긴 공고', count: hiddenItems.length, active: !isBookmarkMode, icon: 'hidden' },
+        ].map((tab) => (
+          <Link
+            key={tab.to}
+            to={tab.to}
+            aria-current={tab.active ? 'page' : undefined}
+            className={`-mb-px flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition-colors ${
+              tab.active
+                ? 'border-blue-600 text-blue-600'
+                : 'border-transparent text-gray-500 hover:text-gray-800'
+            }`}
+          >
+            {tab.icon === 'bookmark' ? (
+              <BookmarkIcon filled={tab.active} className="h-4 w-4" />
+            ) : (
+              <EyeOffIcon className="h-4 w-4" />
+            )}
+            {tab.label}
+            <span
+              className={`rounded-full px-2 py-0.5 text-xs ${
+                tab.active ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-500'
+              }`}
+            >
+              {tab.count}
+            </span>
+          </Link>
+        ))}
+      </nav>
+
+      <p className="mt-4 rounded-xl bg-white px-4 py-3 text-sm text-gray-600 ring-1 ring-gray-200">
         {isBookmarkMode
           ? '관심 있는 장학금 공고를 모아서 확인할 수 있어요. 북마크한 공고는 숨길 수 없어요.'
           : '숨긴 공고는 추천 목록에 표시되지 않아요. 복구하면 다시 추천 목록에 표시돼요.'}
       </p>
 
       {items.length === 0 ? (
-        <div className="mt-6 flex flex-col items-center rounded-xl border border-dashed border-gray-300 bg-white px-4 py-16 text-center">
+        <div className="mt-6 flex flex-col items-center rounded-2xl border border-dashed border-gray-300 bg-white px-4 py-16 text-center">
           {isBookmarkMode ? (
             <BookmarkIcon className="h-10 w-10 text-gray-300" />
           ) : (
@@ -123,27 +146,38 @@ export default function ScholarshipActionList({ mode = 'BOOKMARKED' }) {
           </Link>
         </div>
       ) : (
-        <ul className="mt-6 space-y-3">
+        <ul className="mt-6 grid gap-3 sm:grid-cols-2">
           {items.map((item) => {
             const gone = isRemoved(item.scholarshipId);
+            const badge = deadlineBadge(item.applicationEndAt);
 
             return (
               <li
                 key={item.scholarshipId}
-                className={`rounded-xl border bg-white p-4 ${
+                className={`flex flex-col overflow-hidden rounded-2xl border bg-white shadow-sm transition-shadow hover:shadow-md ${
                   gone ? 'border-dashed border-gray-300 opacity-70' : 'border-gray-200'
                 }`}
               >
-                <div className="flex items-start gap-3">
+                <div
+                  aria-hidden="true"
+                  className={`h-1 ${isBookmarkMode && !gone ? 'bg-blue-600' : 'bg-gray-300'}`}
+                />
+                <div className="flex flex-1 flex-col p-5">
+                <div className="mb-4 flex items-start gap-3">
                   <div className="min-w-0 flex-1">
-                    <h2 className="break-words text-base font-bold text-gray-900">
+                    <h2 className="line-clamp-2 break-words text-base font-bold leading-6 text-gray-900">
                       {item.title || '장학금 공고'}
                     </h2>
-                    <p className="mt-1 text-xs text-gray-500">
+                    <p className="mt-2 flex items-center gap-2 text-xs text-gray-500">
                       마감일{' '}
                       {item.applicationEndAt
                         ? formatDate(item.applicationEndAt)
                         : '정보 없음'}
+                      {badge && (
+                        <span className={`rounded-full px-2 py-0.5 font-bold ${badge.className}`}>
+                          {badge.label}
+                        </span>
+                      )}
                     </p>
                   </div>
 
@@ -157,7 +191,7 @@ export default function ScholarshipActionList({ mode = 'BOOKMARKED' }) {
                   )}
                 </div>
 
-                <div className="mt-4 flex flex-wrap items-center gap-2">
+                <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-gray-100 pt-4">
                   <button
                     type="button"
                     onClick={() => setDetailId(item.scholarshipId)}
@@ -201,6 +235,7 @@ export default function ScholarshipActionList({ mode = 'BOOKMARKED' }) {
                   )}
 
                   {gone && <span className="text-xs text-gray-500">북마크 해제됨</span>}
+                </div>
                 </div>
               </li>
             );
