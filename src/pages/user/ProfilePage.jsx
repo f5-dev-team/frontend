@@ -13,6 +13,7 @@ import {
 import Card from '../../components/Card';
 import Alert from '../../components/Alert';
 import Modal from '../../components/Modal';
+import IncomeGuideModal from '../../components/IncomeGuideModal';
 
 import {
   globalColleges,
@@ -589,6 +590,8 @@ function ProfilePage() {
 
   const [formError, setFormError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  const [isIncomeGuideOpen, setIsIncomeGuideOpen] =
+    useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
 
@@ -1377,6 +1380,17 @@ function ProfilePage() {
                     산정 완료를 선택하면 연도와 학기,
                     소득구간을 모두 입력해 주세요.
                   </p>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsIncomeGuideOpen(true)}
+                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-600 hover:text-blue-700 hover:underline"
+                  >
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full border border-blue-600 text-xs">
+                      ?
+                    </span>
+                    소득분위를 모르시나요?
+                  </button>
                 </div>
               </fieldset>
 
@@ -1679,6 +1693,11 @@ function ProfilePage() {
       </div>
 
       {/* 초기화 확인 모달 */}
+      <IncomeGuideModal
+        open={isIncomeGuideOpen}
+        onClose={() => setIsIncomeGuideOpen(false)}
+      />
+
       <Modal
         open={isResetModalOpen}
         onClose={closeResetModal}
