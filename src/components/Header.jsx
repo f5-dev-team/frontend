@@ -17,7 +17,8 @@ export default function Header({
   return (
     <header
       className={`
-        border-b border-gray-200 bg-white
+        border-b border-gray-200
+        ${isAdmin ? 'bg-white' : 'sticky top-0 z-40 bg-white/85 backdrop-blur-md'}
         ${className}
       `}
     >
