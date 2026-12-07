@@ -32,15 +32,24 @@ export default function Header({
         <Link
           to={homePath}
           className={`
-            text-xl font-bold text-blue-600
+            flex items-center gap-2
             ${
               isAdmin
                 ? ''
-                : 'text-center sm:text-left'
+                : 'justify-center sm:justify-start'
             }
           `}
         >
-          {title}
+          <img
+            src="/logo.png"
+            alt={title}
+            className="h-11 w-auto"
+          />
+          {isAdmin && (
+            <span className="rounded-md bg-slate-800 px-2 py-0.5 text-xs font-semibold text-white">
+              관리자
+            </span>
+          )}
         </Link>
 
         {/* 상단 메뉴 */}
