@@ -12,11 +12,11 @@ const guestLinks = [
   { to: '/signup', label: '회원가입' },
 ];
 
+// 홈(첫 방문자용)과 알림(오른쪽 종 아이콘)은 메뉴에서 뺌
 const memberLinks = [
-  { to: '/', label: '홈' },
   { to: '/profile', label: '학생 정보' },
   { to: '/results', label: '추천 결과' },
-  { to: '/notifications', label: '알림' },
+  { to: '/calendar', label: '마감 캘린더' },
 ];
 
 function UserLayout() {

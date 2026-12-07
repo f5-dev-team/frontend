@@ -61,6 +61,11 @@ const useScholarshipActionStore = create(
 
           const current = actions[scholarshipKey];
 
+          // 숨긴 공고는 북마크할 수 없음 (복구 후 가능)
+          if (current?.status === 'HIDDEN') {
+            return state;
+          }
+
           if (current?.status === 'BOOKMARKED') {
             delete actions[scholarshipKey];
           } else {
@@ -97,7 +102,16 @@ const useScholarshipActionStore = create(
           scholarship.scholarshipId
         );
 
-        set((state) => ({
+        set((state) => {
+          // 북마크한 공고는 숨길 수 없음 (북마크 해제 후 가능)
+          if (
+            state.userActions[userKey]?.[scholarshipKey]
+              ?.status === 'BOOKMARKED'
+          ) {
+            return state;
+          }
+
+          return {
           userActions: {
             ...state.userActions,
 
@@ -114,7 +128,8 @@ const useScholarshipActionStore = create(
               },
             },
           },
-        }));
+          };
+        });
       },
 
       // 숨긴 공고 복구

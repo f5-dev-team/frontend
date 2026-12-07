@@ -37,6 +37,7 @@ import {
 } from '../../api';
 
 import useAuthStore from '../../store/useAuthStore';
+import useRecommendationStore from '../../store/useRecommendationStore';
 
 import {
   requestNotificationRefresh,
@@ -613,6 +614,11 @@ function ResultsPage() {
             setItems(
               sortItems(resultItems)
             );
+
+            // 캘린더 화면에서 쓸 수 있도록 결과 요약 저장
+            useRecommendationStore
+              .getState()
+              .saveItems(userId, resultItems);
 
             setStep('DONE');
 

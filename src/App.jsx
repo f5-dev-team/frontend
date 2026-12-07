@@ -11,6 +11,9 @@ import LoginPage from './pages/user/LoginPage';
 import ProfilePage from './pages/user/ProfilePage';
 import ResultsPage from './pages/user/ResultsPage';
 import NotificationsPage from './pages/user/NotificationsPage';
+import BookmarksPage from './pages/user/BookmarksPage';
+import HiddenPage from './pages/user/HiddenPage';
+import CalendarPage from './pages/user/CalendarPage';
 
 import AdminLoginPage from './pages/admin/AdminLoginPage';
 import AdminNoticesPage from './pages/admin/AdminNoticesPage';
@@ -32,6 +35,9 @@ function App() {
           <Route element={<RequireUser />}>
             <Route path="/results" element={<ResultsPage />} />
             <Route path="/notifications" element={<NotificationsPage />} />
+            <Route path="/bookmarks" element={<BookmarksPage />} />
+            <Route path="/hidden" element={<HiddenPage />} />
+            <Route path="/calendar" element={<CalendarPage />} />
           </Route>
         </Route>
 

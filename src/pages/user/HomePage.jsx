@@ -1,6 +1,8 @@
 // W-000: 사용자 홈페이지
 
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Navigate, useNavigate } from 'react-router-dom';
+import { hasStudentProfile } from '../../utils/landing';
 import useAuthStore from '../../store/useAuthStore';
 
 // 현재 서비스 대상 대학 설정
@@ -158,6 +160,30 @@ function HomePage() {
 
   const isLoggedIn = Boolean(accessToken) && role !== 'ADMIN';
 
+  // 로그인 + 학생 정보 저장 사용자는 추천 결과를 기본 화면으로
+  // 'CHECKING' → 'RESULTS' 또는 'HOME'
+  const [landing, setLanding] = useState(
+    role === 'USER' && accessToken ? 'CHECKING' : 'HOME'
+  );
+
+  useEffect(() => {
+    if (role !== 'USER' || !accessToken) {
+      setLanding('HOME');
+      return undefined;
+    }
+
+    let ignore = false;
+    setLanding('CHECKING');
+
+    hasStudentProfile().then((saved) => {
+      if (!ignore) setLanding(saved ? 'RESULTS' : 'HOME');
+    });
+
+    return () => {
+      ignore = true;
+    };
+  }, [role, accessToken]);
+
   // 비로그인 사용자는 로그인 페이지로 이동
   const handleServiceClick = (path) => {
     if (!isLoggedIn) {
@@ -167,6 +193,18 @@ function HomePage() {
 
     navigate(path);
   };
+
+  if (landing === 'RESULTS') {
+    return <Navigate to="/results" replace />;
+  }
+
+  if (landing === 'CHECKING') {
+    return (
+      <main className="flex min-h-[60vh] items-center justify-center bg-white">
+        <p className="text-sm text-gray-500">불러오는 중...</p>
+      </main>
+    );
+  }
 
   return (
     <main className="min-h-screen bg-white">

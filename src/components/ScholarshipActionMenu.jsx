@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 
 import useScholarshipActions from '../hooks/useScholarshipActions';
 import useAuthStore from '../store/useAuthStore';
@@ -7,8 +7,6 @@ import {
   BookmarkIcon,
   EyeOffIcon,
 } from './ScholarshipActionButtons';
-
-import ScholarshipActionModal from './ScholarshipActionModal';
 
 // 아이콘 우측 상단의 개수 표시
 function CountBadge({
@@ -42,11 +40,7 @@ function ScholarshipActionMenuContent() {
     hiddenCount,
   } = useScholarshipActions();
 
-  const [mode, setMode] = useState(null);
-
-  const handleClose = useCallback(() => {
-    setMode(null);
-  }, []);
+  const { pathname } = useLocation();
 
   if (!isAuthenticated) {
     return null;
@@ -59,64 +53,54 @@ function ScholarshipActionMenuContent() {
     'focus-visible:ring-blue-500';
 
   return (
-    <>
-      <div className="flex h-10 shrink-0 items-center gap-3">
+    <div className="flex h-10 shrink-0 items-center gap-3">
 
-        {/* 숨긴 공고 메뉴 */}
-        <button
-          type="button"
-          onClick={() => setMode('HIDDEN')}
-          aria-label={`숨긴 공고 ${hiddenCount}개`}
-          aria-haspopup="dialog"
-          aria-expanded={mode === 'HIDDEN'}
-          title="숨긴 공고"
-          className={`${baseClassName} text-gray-600 hover:bg-gray-100`}
-        >
-          <EyeOffIcon className="h-6 w-6" />
+      {/* 숨긴 공고 페이지 */}
+      <Link
+        to="/hidden"
+        aria-label={`숨긴 공고 ${hiddenCount}개`}
+        aria-current={pathname === '/hidden' ? 'page' : undefined}
+        title="숨긴 공고"
+        className={`${baseClassName} ${
+          pathname === '/hidden'
+            ? 'bg-gray-100 text-gray-800'
+            : 'text-gray-600 hover:bg-gray-100'
+        }`}
+      >
+        <EyeOffIcon className="h-6 w-6" />
 
-          <CountBadge
-            count={hiddenCount}
-            color="gray"
-          />
-        </button>
+        <CountBadge
+          count={hiddenCount}
+          color="gray"
+        />
+      </Link>
 
-        {/* 북마크 메뉴 */}
-        <button
-          type="button"
-          onClick={() => setMode('BOOKMARKED')}
-          aria-label={`북마크한 공고 ${bookmarkCount}개`}
-          aria-haspopup="dialog"
-          aria-expanded={mode === 'BOOKMARKED'}
-          title="북마크한 공고"
-          className={`${baseClassName} ${
-            bookmarkCount > 0
+      {/* 북마크 페이지 */}
+      <Link
+        to="/bookmarks"
+        aria-label={`북마크한 공고 ${bookmarkCount}개`}
+        aria-current={pathname === '/bookmarks' ? 'page' : undefined}
+        title="북마크한 공고"
+        className={`${baseClassName} ${
+          pathname === '/bookmarks'
+            ? 'bg-blue-50 text-blue-600'
+            : bookmarkCount > 0
               ? 'text-blue-600 hover:bg-blue-50'
               : 'text-gray-600 hover:bg-gray-100'
-          }`}
-        >
-          <BookmarkIcon
-            filled={bookmarkCount > 0}
-            className="h-6 w-6"
-          />
-
-          <CountBadge
-            count={bookmarkCount}
-            color="blue"
-          />
-        </button>
-
-      </div>
-
-      {/* 북마크 및 숨긴 공고 목록 모달 */}
-      {mode !== null && (
-        <ScholarshipActionModal
-          key={mode}
-          open
-          mode={mode}
-          onClose={handleClose}
+        }`}
+      >
+        <BookmarkIcon
+          filled={bookmarkCount > 0}
+          className="h-6 w-6"
         />
-      )}
-    </>
+
+        <CountBadge
+          count={bookmarkCount}
+          color="blue"
+        />
+      </Link>
+
+    </div>
   );
 }
 

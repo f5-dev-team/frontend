@@ -79,9 +79,13 @@ function ScholarshipActionButtons({
     toggleBookmark(scholarship);
   };
 
+  // 북마크와 숨기기는 둘 중 하나만 가능
+  // 북마크한 공고는 북마크를 해제해야 숨길 수 있음
   const handleHide = (event) => {
     event.preventDefault();
     event.stopPropagation();
+
+    if (bookmarked) return;
 
     hideScholarship(scholarship);
   };
@@ -120,9 +124,22 @@ function ScholarshipActionButtons({
       <button
         type="button"
         onClick={handleHide}
-        aria-label="공고 숨기기"
-        title="공고 숨기기"
-        className={`${baseClassName} text-gray-400 hover:bg-gray-100 hover:text-gray-700`}
+        disabled={bookmarked}
+        aria-label={
+          bookmarked
+            ? '북마크한 공고는 숨길 수 없어요'
+            : '공고 숨기기'
+        }
+        title={
+          bookmarked
+            ? '북마크한 공고는 숨길 수 없어요. 북마크를 먼저 해제해 주세요.'
+            : '공고 숨기기'
+        }
+        className={`${baseClassName} ${
+          bookmarked
+            ? 'cursor-not-allowed text-gray-200'
+            : 'text-gray-400 hover:bg-gray-100 hover:text-gray-700'
+        }`}
       >
         <EyeOffIcon />
       </button>
