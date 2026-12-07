@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 import Header from './Header';
 import NotificationBell from './NotificationBell';
-import ScholarshipActionMenu from './ScholarshipActionMenu';
 import { ConfirmModal } from './Modal';
 import useAuthStore from '../store/useAuthStore';
 
@@ -17,6 +16,7 @@ const memberLinks = [
   { to: '/profile', label: '학생 정보' },
   { to: '/results', label: '추천 결과' },
   { to: '/calendar', label: '마감 캘린더' },
+  { to: '/bookmarks', label: '내 공고 관리', match: ['/bookmarks', '/hidden'] },
 ];
 
 function UserLayout() {
@@ -43,7 +43,6 @@ function UserLayout() {
         actions={
           isMember && (
             <>
-              <ScholarshipActionMenu />
               <NotificationBell />
               <button
                 type="button"

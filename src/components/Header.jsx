@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 
 export default function Header({
   title = '장학핏',
@@ -9,6 +9,10 @@ export default function Header({
   className = '',
 }) {
   const isAdmin = variant === 'admin';
+  const { pathname } = useLocation();
+
+  // 현재 화면 메뉴 강조 (match에 여러 경로 지정 가능)
+  const isActive = (link) => (link.match ?? [link.to]).includes(pathname);
 
   return (
     <header
@@ -49,7 +53,10 @@ export default function Header({
               <Link
                 key={link.to}
                 to={link.to}
-                className="text-gray-700 transition-colors hover:text-blue-600"
+                aria-current={isActive(link) ? 'page' : undefined}
+                className={`transition-colors hover:text-blue-600 ${
+                  isActive(link) ? 'font-semibold text-blue-600' : 'text-gray-700'
+                }`}
               >
                 {link.label}
               </Link>
