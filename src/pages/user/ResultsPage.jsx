@@ -22,6 +22,7 @@ import ScholarshipModal from '../../components/ScholarshipModal';
 import ResultCard from '../../components/results/ResultCard';
 import EvidenceModal from '../../components/results/EvidenceModal';
 import TopRecommendations from '../../components/results/TopRecommendations';
+import ResultsHelp from '../../components/results/ResultsHelp';
 import ScholarshipActionButtons from '../../components/ScholarshipActionButtons';
 
 import { Button } from '../../components/ui';
@@ -812,7 +813,7 @@ function ResultsPage() {
   );
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+    <main className="mx-auto max-w-4xl px-4 pb-28 pt-10 sm:px-6">
 
       {/* 상단 제목 및 버튼 */}
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
@@ -1121,6 +1122,9 @@ function ResultsPage() {
           setDetailId(null)
         }
       />
+
+      {/* 도움말 버튼 · 안내 */}
+      <ResultsHelp />
     </main>
   );
 }
