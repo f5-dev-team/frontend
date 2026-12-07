@@ -124,7 +124,7 @@ function LoginPage() {
   };
 
   return (
-    <main className="min-h-screen bg-gray-100 px-4 py-10 sm:px-6 lg:py-14">
+    <main className="min-h-screen px-4 py-10 sm:px-6 lg:py-14">
       <div className="mx-auto grid w-full min-w-0 max-w-5xl grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-2 lg:gap-10">
 
         {/* 로그인 카드 */}

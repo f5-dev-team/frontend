@@ -19,6 +19,17 @@ const memberLinks = [
   { to: '/bookmarks', label: '내 공고 관리', match: ['/bookmarks', '/hidden'] },
 ];
 
+// 사용자 화면 공통 배경: 위쪽에 옅은 하늘빛 + 아주 옅은 점무늬 (스크롤해도 고정)
+const PAGE_BACKGROUND = {
+  backgroundImage: [
+    'radial-gradient(ellipse 80% 420px at 50% -80px, rgba(147, 197, 253, 0.45), transparent 70%)',
+    'radial-gradient(600px 400px at 100% 100%, rgba(186, 230, 253, 0.35), transparent 70%)',
+    'radial-gradient(rgba(37, 99, 235, 0.07) 1px, transparent 1px)',
+  ].join(', '),
+  backgroundSize: '100% 100%, 100% 100%, 22px 22px',
+  backgroundAttachment: 'fixed',
+};
+
 function UserLayout() {
   const navigate = useNavigate();
   const role = useAuthStore((state) => state.role);
@@ -34,7 +45,10 @@ function UserLayout() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div
+      className="min-h-screen bg-[#f4f7fb]"
+      style={PAGE_BACKGROUND}
+    >
       <Header
         title="장학핏"
         homePath="/"

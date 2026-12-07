@@ -1058,7 +1058,7 @@ function ProfilePage() {
   // 비로그인 사용자 안내
   if (role !== 'USER') {
     return (
-      <main className="min-h-screen bg-gray-100 px-4 py-10">
+      <main className="min-h-screen px-4 py-10">
         <div className="mx-auto max-w-3xl">
           <Card padding="large">
             <h1 className="text-2xl font-bold text-gray-900">
@@ -1086,7 +1086,7 @@ function ProfilePage() {
   // 로딩 및 조회 오류 화면
   if (isLoading || loadError) {
     return (
-      <main className="min-h-screen bg-gray-100 px-4 py-10">
+      <main className="min-h-screen px-4 py-10">
         <div className="mx-auto max-w-6xl">
           <Card padding="large">
             <h1 className="text-2xl font-bold text-gray-900">
@@ -1123,7 +1123,7 @@ function ProfilePage() {
   }
 
   return (
-    <main className="min-h-screen bg-gray-100 px-4 py-10 sm:px-6 lg:py-14">
+    <main className="min-h-screen px-4 py-10 sm:px-6 lg:py-14">
       <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
 
         {/* 학생 정보 입력 카드 */}
