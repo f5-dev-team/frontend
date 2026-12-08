@@ -108,16 +108,67 @@ const scaleOptions = toOptions(['4.5', '4.3']);
 const provinceOptions = toOptions(provinces);
 
 // 캠퍼스별 대학 목록
-const collegeGroups = [
-  {
-    label: '글로벌캠퍼스 (G)',
-    options: toOptions(globalColleges),
-  },
-  {
-    label: '메디컬캠퍼스 (M)',
-    options: toOptions(medicalColleges),
-  },
+const campusOptions = [
+  { value: 'GLOBAL', label: '글로벌캠퍼스' },
+  { value: 'MEDICAL', label: '메디컬캠퍼스' },
 ];
+
+const nationalityOptions = [
+  { value: 'KOREAN', label: '내국인' },
+  { value: 'FOREIGNER', label: '외국인' },
+];
+
+const collegesByCampus = {
+  GLOBAL: globalColleges,
+  MEDICAL: medicalColleges,
+};
+
+function ChoiceBlocks({ label, options, value, onChange }) {
+  return (
+    <fieldset className="min-w-0">
+      <legend className="mb-2 text-sm font-semibold text-gray-800">
+        {label}
+      </legend>
+
+      <div className="grid grid-cols-2 gap-3">
+        {options.map((option) => {
+          const selected = value === option.value;
+
+          return (
+            <button
+              key={option.value}
+              type="button"
+              aria-pressed={selected}
+              onClick={() =>
+                onChange(selected ? '' : option.value)
+              }
+              className={`flex min-h-12 items-center justify-center gap-2 rounded-xl border px-3 py-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                selected
+                  ? 'border-blue-500 bg-blue-50 text-blue-700'
+                  : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                  selected
+                    ? 'border-blue-500'
+                    : 'border-gray-400'
+                }`}
+              >
+                {selected && (
+                  <span className="h-2 w-2 rounded-full bg-blue-500" />
+                )}
+              </span>
+
+              {option.label}
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
 
 // 등록된 학과 중 확인된 최대 학년
 const maximumKnownGrade = Math.max(
@@ -129,6 +180,8 @@ const maximumKnownGrade = Math.max(
 
 // 학생 정보 초기값
 const initialForm = {
+  campus: '',
+  nationalityType: '',
   college: '',
   departmentCode: '',
   grade: '',
@@ -404,6 +457,10 @@ function buildProfilePayload(form) {
     residence: buildResidence(form),
 
     gender: nullableString(form.gender),
+
+    nationalityType: nullableString(
+      form.nationalityType
+    ),
   };
 }
 
@@ -426,6 +483,10 @@ function profileToForm(profile) {
 
   return {
     ...initialForm,
+
+    campus: department?.campus ?? '',
+
+    nationalityType: profile.nationalityType ?? '',
 
     college: department?.college ?? '',
 
@@ -655,6 +716,19 @@ function ProfilePage() {
     setFormError('');
   };
 
+  // 캠퍼스 변경
+  const handleCampusChange = (value) => {
+    setForm((previous) => ({
+      ...previous,
+      campus: value,
+      college: '',
+      departmentCode: '',
+      grade: '',
+    }));
+
+    setFormError('');
+  };
+
   // 소속 대학 변경
   const handleCollegeChange = (value) => {
     setForm((previous) => ({
@@ -791,6 +865,14 @@ function ProfilePage() {
     })
   );
 
+  // 캠퍼스별 대학 선택지
+  const availableColleges =
+    collegesByCampus[form.campus] ?? [];
+
+  const collegeOptions = toOptions(
+    availableColleges
+  );
+
   // 대학별 학과 선택지
   const availableDepartments =
     getDepartments(form.college);
@@ -843,6 +925,29 @@ function ProfilePage() {
 
   // 저장 전 전체 입력값 검사
   const validateForm = () => {
+    if (
+      form.college &&
+      !availableColleges.includes(form.college)
+    ) {
+      return '선택한 캠퍼스에 해당하는 소속 대학을 선택해 주세요.';
+    }
+
+    if (
+      form.campus &&
+      !form.departmentCode
+    ) {
+      return '캠퍼스를 선택했다면 소속 대학과 학과도 선택해 주세요. 모르는 경우 캠퍼스 선택을 해제해 주세요.';
+    }
+
+    if (
+      form.nationalityType &&
+      !nationalityOptions.some(
+        (item) => item.value === form.nationalityType
+      )
+    ) {
+      return '국적을 다시 선택해 주세요.';
+    }
+
     if (unknownDepartment) {
       return '저장된 학과 코드를 확인할 수 없습니다. 소속 대학과 학과를 다시 선택해 주세요.';
     }
@@ -1018,7 +1123,7 @@ function ProfilePage() {
         buildProfilePayload(form);
 
       // API-004: 학생 정보 전체 교체
-      // 최상위 11개 키를 모두 전송
+      // 기존 11개 키와 nationalityType을 전송
       await saveStudentProfile(payload);
 
       // 결과 화면에서 최신 프로필 버전으로 분석
@@ -1165,6 +1270,16 @@ function ProfilePage() {
           >
             <div className="grid grid-cols-1 gap-x-5 gap-y-6 sm:grid-cols-2">
 
+              {/* 캠퍼스 */}
+              <div className="min-w-0 sm:col-span-2">
+                <ChoiceBlocks
+                  label="캠퍼스"
+                  options={campusOptions}
+                  value={form.campus}
+                  onChange={handleCampusChange}
+                />
+              </div>
+
               {/* 학과 */}
               <fieldset className="min-w-0 sm:col-span-2">
                 <legend className="mb-2 block text-sm font-semibold text-gray-800">
@@ -1183,7 +1298,8 @@ function ProfilePage() {
 
                     <Select
                       id="college"
-                      groups={collegeGroups}
+                      disabled={!form.campus}
+                      options={collegeOptions}
                       placeholder="소속 대학 선택"
                       placeholderDisabled={false}
                       value={form.college}
@@ -1472,6 +1588,18 @@ function ProfilePage() {
                   )
                 }
               />
+
+              {/* 국적 */}
+              <div className="min-w-0 sm:col-span-2">
+                <ChoiceBlocks
+                  label="국적"
+                  options={nationalityOptions}
+                  value={form.nationalityType}
+                  onChange={(value) =>
+                    updateField('nationalityType', value)
+                  }
+                />
+              </div>
 
               {/* 성별 */}
               <div className="min-w-0 sm:col-span-2">
