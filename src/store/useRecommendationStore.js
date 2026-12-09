@@ -3,30 +3,50 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import useAuthStore from './useAuthStore';
 
-// 마지막으로 불러온 추천 결과 요약 (캘린더 화면에서 사용)
-// 로그인 정보처럼 sessionStorage에 두어 브라우저를 닫으면 지워진다.
+// 마지막으로 완료한 분석 정보 및 추천 결과 저장
 const useRecommendationStore = create(
   persist(
     (set) => ({
       userId: null,
+      analysisId: null,
       items: [],
       savedAt: null,
 
-      saveItems: (userId, items) =>
+      saveItems: (userId, items, analysisId = null) =>
         set({
           userId: String(userId),
+
+          analysisId:
+            analysisId != null
+              ? String(analysisId)
+              : null,
+
           items: (Array.isArray(items) ? items : []).map(
             (item) => ({
               scholarshipId: item.scholarshipId,
               title: item.title,
-              applicationEndAt: item.applicationEndAt ?? null,
-              eligibilityStatus: item.eligibilityStatus ?? null,
+              applicationStartAt:
+                item.applicationStartAt ?? null,
+              applicationEndAt:
+                item.applicationEndAt ?? null,
+              applicationPeriodText:
+                item.applicationPeriodText ?? null,
+              eligibilityStatus:
+                item.eligibilityStatus ?? null,
+              dDay: item.dDay ?? null,
             })
           ),
+
           savedAt: new Date().toISOString(),
         }),
 
-      clear: () => set({ userId: null, items: [], savedAt: null }),
+      clear: () =>
+        set({
+          userId: null,
+          analysisId: null,
+          items: [],
+          savedAt: null,
+        }),
     }),
     {
       name: 'janghakfit-recommendations',
@@ -35,7 +55,7 @@ const useRecommendationStore = create(
   )
 );
 
-// 계정이 바뀌거나 로그아웃하면 지운다.
+// 계정 변경 및 로그아웃 시 이전 분석 정보 제거
 useAuthStore.subscribe((state, previous) => {
   if (state.userId !== previous.userId) {
     useRecommendationStore.getState().clear();

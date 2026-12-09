@@ -118,3 +118,45 @@ export const getAdminScholarshipDocument = (scholarshipId, documentId) =>
   api.get(
     `/admin/scholarships/${scholarshipId}/documents/${documentId}`
   ).then(unwrap);
+
+// ========================================
+// v4 API: 북마크, 숨김, Top 3 추천
+// ========================================
+
+// API-011-1: 북마크 목록 조회
+export const getBookmarks = (params = {}) =>
+  api.get('/users/me/bookmarks', { params }).then(unwrap);
+
+// API-011-2: 북마크 등록
+export const addBookmark = (scholarshipId) =>
+  api.put(
+    `/users/me/bookmarks/${encodeURIComponent(scholarshipId)}`
+  ).then(unwrap);
+
+// API-011-3: 북마크 해제
+export const removeBookmark = (scholarshipId) =>
+  api.delete(
+    `/users/me/bookmarks/${encodeURIComponent(scholarshipId)}`
+  ).then(unwrap);
+
+// API-011-4: 숨긴 공고 목록 조회
+export const getHiddenScholarships = (params = {}) =>
+  api.get('/users/me/hidden-scholarships', { params }).then(unwrap);
+
+// API-011-5: 공고 숨김 등록
+export const hideScholarship = (scholarshipId) =>
+  api.put(
+    `/users/me/hidden-scholarships/${encodeURIComponent(scholarshipId)}`
+  ).then(unwrap);
+
+// API-011-6: 숨긴 공고 복구
+export const restoreScholarship = (scholarshipId) =>
+  api.delete(
+    `/users/me/hidden-scholarships/${encodeURIComponent(scholarshipId)}`
+  ).then(unwrap);
+
+// API-007-1: 개인 맞춤 Top 3 추천 조회
+export const getTopRecommendations = (analysisId) =>
+  api.get(
+    `/analyses/${encodeURIComponent(analysisId)}/recommendations/top`
+  ).then(unwrap);

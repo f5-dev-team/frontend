@@ -1,7 +1,7 @@
 // 장학 공고 마감 캘린더
 // 마지막으로 불러온 추천 결과의 마감일을 달력에 표시한다. (숨긴 공고 제외)
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import ScholarshipModal from '../../components/ScholarshipModal';
@@ -10,9 +10,9 @@ import { BookmarkIcon } from '../../components/ScholarshipActionButtons';
 import useAuthStore from '../../store/useAuthStore';
 import useRecommendationStore from '../../store/useRecommendationStore';
 import useScholarshipActions from '../../hooks/useScholarshipActions';
-import useScholarshipDetails from '../../hooks/useScholarshipDetails';
+import { getRecommendations } from '../../api';
 
-import { formatDate } from '../../utils/format';
+import { getErrorMessage } from '../../utils/format';
 import { ELIGIBILITY } from '../../utils/scholarship';
 import { daysLeft, deadlineBadge } from '../../utils/deadline';
 
@@ -32,8 +32,24 @@ const pad = (value) => String(value).padStart(2, '0');
 
 // 'YYYY-MM-DD' (한국 시간)
 const dateKeyOf = (iso) => {
-  const key = formatDate(iso);
-  return key === '-' ? null : key;
+  if (!iso) return null;
+
+  if (
+    typeof iso === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(iso)
+  ) {
+    return iso;
+  }
+
+  const timestamp = Date.parse(iso);
+
+  if (!Number.isFinite(timestamp)) {
+    return null;
+  }
+
+  return new Date(
+    timestamp + 9 * 60 * 60 * 1000
+  ).toISOString().slice(0, 10);
 };
 
 const todayKey = () => dateKeyOf(new Date().toISOString());
@@ -81,9 +97,20 @@ export default function CalendarPage() {
   const userId = useAuthStore((state) => state.userId);
 
   const savedUserId = useRecommendationStore((state) => state.userId);
-  const savedItems = useRecommendationStore((state) => state.items);
+  const savedAnalysisId = useRecommendationStore(
+    (state) => state.analysisId
+  );
+
+  const accessToken = useAuthStore(
+    (state) => state.accessToken
+  );
 
   const { isHidden, isBookmarked } = useScholarshipActions();
+
+  const [serverItems, setServerItems] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [retryKey, setRetryKey] = useState(0);
 
   const today = todayKey();
   const [year, setYear] = useState(() => Number(today.slice(0, 4)));
@@ -92,17 +119,113 @@ export default function CalendarPage() {
   const [onlyBookmarked, setOnlyBookmarked] = useState(false);
   const [detailId, setDetailId] = useState(null);
 
-  const hasData = savedUserId != null && savedUserId === String(userId);
+  const hasData =
+    savedUserId != null &&
+    savedUserId === String(userId) &&
+    savedAnalysisId != null &&
+    Boolean(accessToken);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    setServerItems([]);
+    setLoadError('');
+    setLoading(false);
+
+    if (!hasData) return;
+
+    const loadCalendar = async () => {
+      setLoading(true);
+
+      try {
+        const allItems = new Map();
+
+        for (const eligibilityStatus of [
+          'ELIGIBLE',
+          'NEEDS_REVIEW',
+        ]) {
+          let page = 0;
+          let totalPages = 1;
+
+          do {
+            const result = await getRecommendations(
+              savedAnalysisId,
+              {
+                page,
+                size: 100,
+                eligibilityStatus,
+                sort: 'DEADLINE_ASC',
+              }
+            );
+
+            if (cancelled) return;
+
+            if (
+              !Array.isArray(result?.items) ||
+              !Number.isInteger(result?.totalPages) ||
+              result.totalPages < 0
+            ) {
+              throw new Error('Invalid recommendation response');
+            }
+
+            result.items.forEach((item) => {
+              if (item.scholarshipId != null) {
+                allItems.set(
+                  String(item.scholarshipId),
+                  item
+                );
+              }
+            });
+
+            totalPages = result.totalPages;
+            page += 1;
+          } while (page < totalPages);
+        }
+
+        if (!cancelled) {
+          setServerItems([...allItems.values()]);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setLoadError(getErrorMessage(error));
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadCalendar();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    hasData,
+    savedAnalysisId,
+    userId,
+    accessToken,
+    retryKey,
+  ]);
 
   // 숨긴 공고 제외, 마감일 있는 공고만
   const scholarships = useMemo(
     () =>
-      (hasData ? savedItems : [])
-        .filter((item) => !isHidden(item.scholarshipId))
+      (hasData ? serverItems : [])
+        .filter((item) =>
+          ['ELIGIBLE', 'NEEDS_REVIEW'].includes(
+            item.eligibilityStatus
+          )
+        )
+        .filter((item) =>
+          item.hidden !== true &&
+          !isHidden(item.scholarshipId)
+        )
         .filter((item) => !onlyBookmarked || isBookmarked(item.scholarshipId))
         .map((item) => ({ ...item, endKey: dateKeyOf(item.applicationEndAt) }))
         .filter((item) => item.endKey),
-    [hasData, savedItems, isHidden, isBookmarked, onlyBookmarked]
+    [hasData, serverItems, isHidden, isBookmarked, onlyBookmarked]
   );
 
   const monthPrefix = `${year}-${pad(month)}`;
@@ -128,7 +251,7 @@ export default function CalendarPage() {
     : monthItems;
 
   // 신청 시작일은 공고 상세에서 가져온다
-  const details = useScholarshipDetails(listItems.map((item) => item.scholarshipId));
+  // Application dates are provided by the recommendation API.
 
   // 달력 칸 (앞쪽 빈칸 + 날짜)
   const cells = useMemo(() => {
@@ -156,7 +279,7 @@ export default function CalendarPage() {
 
   // 요약 숫자
   const upcomingWeek = scholarships.filter((item) => {
-    const left = daysLeft(item.applicationEndAt);
+    const left = Number.isInteger(item.dDay) ? item.dDay : daysLeft(item.applicationEndAt);
     return left != null && left >= 0 && left <= 7;
   }).length;
   const bookmarkedCount = monthItems.filter((item) => isBookmarked(item.scholarshipId)).length;
@@ -188,7 +311,24 @@ export default function CalendarPage() {
         </label>
       </div>
 
-      {!hasData ? (
+      {hasData && loading ? (
+        <div className="mt-8 rounded-2xl border border-gray-200 bg-white px-4 py-16 text-center text-sm text-gray-500">
+          캘린더를 불러오는 중...
+        </div>
+      ) : hasData && loadError ? (
+        <div className="mt-8 rounded-2xl border border-red-200 bg-white px-4 py-10 text-center">
+          <p className="text-sm text-red-600">
+            {loadError}
+          </p>
+          <button
+            type="button"
+            onClick={() => setRetryKey((value) => value + 1)}
+            className="mt-4 rounded-lg bg-blue-600 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+          >
+            다시 시도
+          </button>
+        </div>
+      ) : !hasData ? (
         <div className="mt-8 flex flex-col items-center rounded-2xl border border-dashed border-gray-300 bg-white px-4 py-16 text-center">
           <span className="flex h-14 w-14 items-center justify-center rounded-full bg-blue-50 text-blue-600">
             <CalendarIcon className="h-7 w-7" />
@@ -351,7 +491,7 @@ export default function CalendarPage() {
                 )}
 
                 {listItems.map((item) => {
-                  const startKey = dateKeyOf(details[String(item.scholarshipId)]?.applicationStartAt);
+                  const startKey = dateKeyOf(item.applicationStartAt);
                   const status = ELIGIBILITY[item.eligibilityStatus];
                   const bookmarked = isBookmarked(item.scholarshipId);
                   const badge = deadlineBadge(item.applicationEndAt);

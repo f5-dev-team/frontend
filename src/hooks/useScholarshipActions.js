@@ -1,10 +1,29 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 
 import useAuthStore from '../store/useAuthStore';
 import useScholarshipActionStore from '../store/useScholarshipActionStore';
 
-// 빈 객체의 참조를 유지하여 불필요한 렌더링 방지
 const EMPTY_ACTIONS = Object.freeze({});
+
+// 동일 세션의 중복 초기 조회 방지
+let loadedSession = null;
+let loadingSession = null;
+
+useAuthStore.subscribe((state, previous) => {
+  if (
+    state.accessToken !== previous.accessToken ||
+    state.userId !== previous.userId
+  ) {
+    loadedSession = null;
+    loadingSession = null;
+
+    useScholarshipActionStore.setState({
+      userActions: {},
+      loading: false,
+      error: null,
+    });
+  }
+});
 
 export default function useScholarshipActions() {
   const userId = useAuthStore((state) => state.userId);
@@ -18,12 +37,23 @@ export default function useScholarshipActions() {
     userId != null &&
     Boolean(accessToken);
 
-  // 현재 로그인한 사용자의 상태만 조회
   const actions = useScholarshipActionStore(
     (state) =>
       isAuthenticated
         ? state.userActions[String(userId)] ?? EMPTY_ACTIONS
         : EMPTY_ACTIONS
+  );
+
+  const loading = useScholarshipActionStore(
+    (state) => state.loading
+  );
+
+  const error = useScholarshipActionStore(
+    (state) => state.error
+  );
+
+  const loadActions = useScholarshipActionStore(
+    (state) => state.loadActions
   );
 
   const storeToggleBookmark = useScholarshipActionStore(
@@ -42,7 +72,7 @@ export default function useScholarshipActions() {
     (state) => state.removeBookmark
   );
 
-  // 실행 시점에도 동일한 로그인 세션인지 확인
+  // 현재 로그인 세션 확인
   const canModify = useCallback(() => {
     const auth = useAuthStore.getState();
 
@@ -55,15 +85,55 @@ export default function useScholarshipActions() {
     );
   }, [isAuthenticated, userId, accessToken]);
 
-  // 북마크한 공고 목록
+  // 로그인 세션별 서버 목록 최초 조회
+  useEffect(() => {
+    if (!canModify()) return;
+
+    const sessionKey = `${userId}:${accessToken}`;
+
+    if (
+      loadedSession === sessionKey ||
+      loadingSession === sessionKey
+    ) {
+      return;
+    }
+
+    loadingSession = sessionKey;
+
+    loadActions(userId)
+      .then((success) => {
+        if (success && canModify()) {
+          loadedSession = sessionKey;
+        }
+      })
+      .finally(() => {
+        if (loadingSession === sessionKey) {
+          loadingSession = null;
+        }
+      });
+  }, [
+    userId,
+    accessToken,
+    canModify,
+    loadActions,
+  ]);
+
+  // 서버 목록 수동 갱신
+  const refreshActions = useCallback(async () => {
+    if (!canModify()) return false;
+
+    return loadActions(userId);
+  }, [canModify, userId, loadActions]);
+
+  // 북마크 목록
   const bookmarkedItems = useMemo(
     () =>
       Object.values(actions)
         .filter((item) => item.status === 'BOOKMARKED')
         .sort(
           (a, b) =>
-            Date.parse(b.updatedAt) -
-            Date.parse(a.updatedAt)
+            (Date.parse(b.updatedAt) || 0) -
+            (Date.parse(a.updatedAt) || 0)
         ),
     [actions]
   );
@@ -75,8 +145,8 @@ export default function useScholarshipActions() {
         .filter((item) => item.status === 'HIDDEN')
         .sort(
           (a, b) =>
-            Date.parse(b.updatedAt) -
-            Date.parse(a.updatedAt)
+            (Date.parse(b.updatedAt) || 0) -
+            (Date.parse(a.updatedAt) || 0)
         ),
     [actions]
   );
@@ -101,45 +171,67 @@ export default function useScholarshipActions() {
 
   // 북마크 등록 및 해제
   const toggleBookmark = useCallback(
-    (scholarship) => {
-      if (!canModify()) return;
+    async (scholarship) => {
+      if (!canModify()) return false;
 
-      storeToggleBookmark(userId, scholarship);
+      if (useScholarshipActionStore.getState().loading) {
+        return false;
+      }
+
+      return storeToggleBookmark(userId, scholarship);
     },
     [canModify, userId, storeToggleBookmark]
   );
 
-  // 공고 숨기기
+  // 공고 숨김
   const hideScholarship = useCallback(
-    (scholarship) => {
-      if (!canModify()) return;
+    async (scholarship) => {
+      if (!canModify()) return false;
 
-      storeHideScholarship(userId, scholarship);
+      if (useScholarshipActionStore.getState().loading) {
+        return false;
+      }
+
+      return storeHideScholarship(userId, scholarship);
     },
     [canModify, userId, storeHideScholarship]
   );
 
   // 숨긴 공고 복구
   const restoreScholarship = useCallback(
-    (scholarshipId) => {
-      if (!canModify()) return;
+    async (scholarshipId) => {
+      if (!canModify()) return false;
 
-      storeRestoreScholarship(userId, scholarshipId);
+      if (useScholarshipActionStore.getState().loading) {
+        return false;
+      }
+
+      return storeRestoreScholarship(
+        userId,
+        scholarshipId
+      );
     },
     [canModify, userId, storeRestoreScholarship]
   );
 
   // 북마크 해제
   const removeBookmark = useCallback(
-    (scholarshipId) => {
-      if (!canModify()) return;
+    async (scholarshipId) => {
+      if (!canModify()) return false;
 
-      storeRemoveBookmark(userId, scholarshipId);
+      if (useScholarshipActionStore.getState().loading) {
+        return false;
+      }
+
+      return storeRemoveBookmark(
+        userId,
+        scholarshipId
+      );
     },
     [canModify, userId, storeRemoveBookmark]
   );
 
-  // 추천 결과에서 숨긴 공고 제외
+  // 추천 목록에서 숨긴 공고 제외
   const filterVisibleItems = useCallback(
     (items) =>
       Array.isArray(items)
@@ -152,6 +244,10 @@ export default function useScholarshipActions() {
 
   return {
     isAuthenticated,
+
+    loading,
+    error,
+    refreshActions,
 
     bookmarkedItems,
     hiddenItems,
