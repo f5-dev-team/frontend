@@ -1,18 +1,18 @@
 // 백엔드 완성 전에 쓰는 더미 데이터 (설계서 7.3 응답 형식).
-// - 학생 프로필: 회의록 더미 1~6 기준. 회의록에 없는 항목은 명세 규칙대로 null.
+// - 학생 프로필: 회의록 더미 1~6 기준. 학과는 서비스 코드(src/data/departments.js), 103번 소프트웨어학과는 목록에 없어 AI로 대체. 회의록에 없는 항목은 명세 규칙대로 null.
 // - 장학금: 제목과 원문 링크만 실제 공고이고, 기간·조건·인용 문장은 테스트용으로 지어낸 값.
 
 export const MOCK_PASSWORD = 'Test1234!';
 export const MOCK_ADMIN_PASSWORD = 'Admin1234!';
 
 const profile = (
-  department,
+  departmentCode,
   grade,
   previousSemesterGpa,
   incomeBracket,
   residenceAddress = null,
 ) => ({
-  department,
+  departmentCode,
   grade,
   enrollmentStatus: 'ENROLLED',
   cumulativeGpa: null,
@@ -39,13 +39,13 @@ export const users = [
 ];
 
 export const profiles = {
-  101: profile('컴퓨터공학과', 2, 3.8, 7),
-  102: profile('경영학과', 3, 4.2, 2),
-  103: profile('소프트웨어학과', 1, null, 5, '경기도 화성시'),
-  104: profile('간호학과', 4, 3.5, 8),
-  105: profile('컴퓨터공학과', 3, 2.2, 9),
-  106: profile('기계공학과', 4, 3.9, 4),
-  107: profile('컴퓨터공학과', 2, 3.0, 5),
+  101: profile('CS', 2, 3.8, 7),
+  102: profile('BUSINESS', 3, 4.2, 2),
+  103: profile('AI', 1, null, 5, '경기도 화성시'),
+  104: profile('NURSING', 4, 3.5, 8),
+  105: profile('CS', 3, 2.2, 9),
+  106: profile('MECHANICAL_ENGINEERING', 4, 3.9, 4),
+  107: profile('CS', 2, 3.0, 5),
 };
 
 // StudentProfile에 필드가 없는 더미 특이사항을 판정에 반영한다.
@@ -154,6 +154,7 @@ export const scholarships = [
 export const crawlRuns = [
   {
     crawlRunId: '7002',
+    requestId: 'req-crawl-run-7002',
     status: 'PARTIAL_FAILED',
     startedAt: '2026-11-02T08:00:00+09:00',
     finishedAt: '2026-11-02T08:02:00+09:00',
@@ -176,6 +177,7 @@ export const crawlRuns = [
   },
   {
     crawlRunId: '7001',
+    requestId: 'req-crawl-run-7001',
     status: 'SUCCEEDED',
     startedAt: '2026-11-01T08:00:00+09:00',
     finishedAt: '2026-11-01T08:01:00+09:00',

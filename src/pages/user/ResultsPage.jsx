@@ -9,6 +9,7 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -18,16 +19,18 @@ import { Link } from 'react-router-dom';
 import Card from '../../components/Card';
 import Alert from '../../components/Alert';
 import ScholarshipModal from '../../components/ScholarshipModal';
-import DocumentLink from '../../components/DocumentLink';
+import ResultCard from '../../components/results/ResultCard';
+import EvidenceModal from '../../components/results/EvidenceModal';
+import TopRecommendations from '../../components/results/TopRecommendations';
+import ScholarshipActionButtons from '../../components/ScholarshipActionButtons';
 
-import {
-  Badge,
-  Button,
-} from '../../components/ui';
+import { Button } from '../../components/ui';
+
+import useScholarshipDetails from '../../hooks/useScholarshipDetails';
+import useScholarshipActions from '../../hooks/useScholarshipActions';
 
 import {
   getAnalysis,
-  getEvidence,
   getRecommendations,
   getStudentProfile,
   requestAnalysis,
@@ -39,19 +42,20 @@ import {
   requestNotificationRefresh,
 } from '../../hooks/useNotifications';
 
-import {
-  formatDate,
-  getErrorMessage,
-} from '../../utils/format';
+import { getErrorMessage } from '../../utils/format';
 
 import {
   ELIGIBILITY,
   EXCLUSION_LABELS,
-  PERIOD,
-  getDday,
-  getReasonMessage,
-  normalizeSourceUrl,
 } from '../../utils/scholarship';
+
+import {
+  SORT_OPTIONS,
+  getFitScore,
+  getFulfillment,
+  pickTopRecommendations,
+  sortRecommendations,
+} from '../../utils/recommendation';
 
 const POLL_MS = 700;
 
@@ -130,128 +134,6 @@ const STEP_TEXT = {
 const toArray = (value) =>
   Array.isArray(value) ? value : [];
 
-// API 필드의 화면 표시명
-const FIELD_LABELS = {
-  department: '학과',
-  departmentCode: '학과',
-  grade: '학년',
-  enrollmentStatus: '학적 상태',
-  cumulativeGpa: '전체 학점',
-  previousSemesterGpa: '직전 학기 학점',
-  incomeBracket: '소득구간',
-  incomeAssessment: '소득구간',
-  specialEligibility: '특수 자격조건',
-  volunteerHours: '봉사시간',
-  volunteerMinutes: '봉사시간',
-  birthDate: '생년월일',
-  age: '나이',
-  residence: '주소지',
-  residenceAddress: '주소지',
-  gender: '성별',
-  other: '기타 지원 조건',
-};
-
-// API 코드의 화면 표시명
-const VALUE_LABELS = {
-  ENROLLED: '재학',
-  ON_LEAVE: '휴학',
-  GRADUATED: '졸업',
-  MALE: '남성',
-  FEMALE: '여성',
-  OTHER: '기타',
-  BASIC_LIVELIHOOD: '기초생활수급자',
-  NEAR_POOR: '차상위계층',
-  NONE: '해당 없음',
-  UNKNOWN: '모름',
-  REGISTERED: '주민등록 되어 있음',
-  NOT_REGISTERED: '주민등록 되어 있지 않음',
-  CALCULATED: '산정 완료',
-  NOT_CALCULATED: '미산정',
-};
-
-// 숫자 표시 정리
-const formatNumber = (value) =>
-  Number.isFinite(value)
-    ? String(Number(value.toFixed(2)))
-    : String(value);
-
-// 분 단위 데이터를 시간 단위로 표시
-const formatMinutes = (minutes) => {
-  const value = Number(minutes);
-
-  if (!Number.isFinite(value)) {
-    return String(minutes);
-  }
-
-  return `${formatNumber(value / 60)}시간`;
-};
-
-// 서버 값을 사용자에게 읽기 쉬운 형태로 표시
-const formatValue = (value, unit, field) => {
-  if (
-    value === null ||
-    value === undefined ||
-    value === ''
-  ) {
-    return '정보 없음';
-  }
-
-  if (Array.isArray(value)) {
-    return value
-      .map((item) =>
-        formatValue(item, null, field)
-      )
-      .join(', ');
-  }
-
-  if (typeof value === 'object') {
-    return '상세 확인 필요';
-  }
-
-  if (
-    field === 'volunteerMinutes' &&
-    typeof value === 'number'
-  ) {
-    return formatMinutes(value);
-  }
-
-  if (
-    typeof value === 'string' &&
-    VALUE_LABELS[value]
-  ) {
-    return VALUE_LABELS[value];
-  }
-
-  if (typeof value === 'number') {
-    return `${formatNumber(value)}${unit ?? ''}`;
-  }
-
-  return unit
-    ? `${value}${unit}`
-    : String(value);
-};
-
-// 조건 부족 수치 표시
-const formatGap = (condition) => {
-  if (
-    typeof condition.gap !== 'number' ||
-    !Number.isFinite(condition.gap) ||
-    condition.gap <= 0
-  ) {
-    return null;
-  }
-
-  if (
-    condition.field === 'volunteerMinutes'
-  ) {
-    return formatMinutes(condition.gap);
-  }
-
-  return `${formatNumber(
-    condition.gap
-  )}${condition.unit ?? ''}`;
-};
-
 // 추천 결과 전체 페이지 조회
 async function loadAllRecommendations(
   analysisId,
@@ -310,459 +192,38 @@ async function loadAllRecommendations(
   return allItems;
 }
 
-// 판정 조건 표시
-function ConditionRow({
-  condition,
-  tone,
-}) {
-  const reasonCode =
-    condition.reasonCode;
-
-  const message =
-    getReasonMessage(condition);
-
-  const gap = formatGap(condition);
-
-  const missingProfile =
-    reasonCode === 'PROFILE_VALUE_MISSING';
-
-  const unmetCondition =
-    reasonCode === 'CONDITION_NOT_MET';
-
-  const requiresNoticeReview =
-    [
-      'UNSUPPORTED_RULE',
-      'REQUIREMENTS_INCOMPLETE',
-      'AMBIGUOUS_CONDITION',
-    ].includes(reasonCode);
-
-  const fieldLabel =
-    FIELD_LABELS[condition.field];
-
-  return (
-    <li
-      className={`rounded-lg border px-3 py-3 text-sm ${tone}`}
-    >
-      {fieldLabel && (
-        <p className="mb-1 text-xs font-medium opacity-75">
-          {fieldLabel}
-        </p>
-      )}
-
-      <p className="font-semibold">
-        {condition.expectedDescription ||
-          '지원 자격조건 확인 필요'}
-      </p>
-
-      {!requiresNoticeReview && (
-        <p className="mt-1 text-xs opacity-80">
-          내 정보:{' '}
-          {formatValue(
-            condition.actualValue,
-            condition.unit,
-            condition.field
-          )}
-
-          {unmetCondition &&
-            gap &&
-            ` · ${gap} 차이`}
-        </p>
-      )}
-
-      {message && (
-        <p className="mt-2 text-xs leading-relaxed">
-          {message}
-        </p>
-      )}
-
-      {/* 학생 정보 부족인 경우에만 수정 안내 */}
-      {missingProfile && (
-        <Link
-          to="/profile"
-          className="mt-2 inline-block text-xs font-semibold text-blue-700 hover:underline"
-        >
-          학생 정보 추가 입력하기 →
-        </Link>
-      )}
-    </li>
-  );
-}
-
-// 판정 근거 (API-008)
-function Evidence({
-  analysisId,
-  scholarshipId,
-}) {
-  const [state, setState] = useState({
-    data: null,
-    error: '',
-  });
-
-  useEffect(() => {
-    let ignore = false;
-
-    getEvidence(
-      analysisId,
-      scholarshipId
-    )
-      .then((data) => {
-        if (!ignore) {
-          setState({
-            data,
-            error: '',
-          });
-        }
-      })
-      .catch((error) => {
-        if (!ignore) {
-          setState({
-            data: null,
-            error: getErrorMessage(error),
-          });
-        }
-      });
-
-    return () => {
-      ignore = true;
-    };
-  }, [analysisId, scholarshipId]);
-
-  if (state.error) {
-    return (
-      <Alert
-        type="error"
-        message={state.error}
-      />
-    );
-  }
-
-  if (!state.data) {
-    return (
-      <p className="text-sm text-gray-500">
-        근거를 불러오는 중...
-      </p>
-    );
-  }
-
-  const items = toArray(
-    state.data.items
-  );
-
-  const documents = toArray(
-    state.data.documents
-  );
-
-  const sourceUrl =
-    normalizeSourceUrl(
-      state.data.sourceUrl
-    );
-
-  return (
-    <div className="space-y-3">
-      <h4 className="text-sm font-bold text-gray-900">
-        판정 근거
-      </h4>
-
-      {state.data.evidenceStatus ===
-        'PARTIAL' && (
-        <Alert
-          type="info"
-          message="일부 판정 근거만 확인할 수 있습니다. 자세한 내용은 공고 원문을 확인해 주세요."
-        />
-      )}
-
-      {items.length === 0 ? (
-        <div className="rounded-lg bg-gray-50 px-3 py-4 text-sm text-gray-600">
-          현재 제공할 수 있는 판정 근거가
-          없습니다. 자세한 지원 조건은
-          공고 원문에서 확인해 주세요.
-        </div>
-      ) : (
-        items.map((item, index) => {
-          const itemSourceUrl =
-            normalizeSourceUrl(
-              item.sourceUrl
-            ) || sourceUrl;
-
-          const document =
-            item.documentId != null
-              ? documents.find(
-                  (entry) =>
-                    String(entry.documentId) ===
-                    String(item.documentId)
-                )
-              : null;
-
-          const locationText = [
-            item.section,
-            item.page != null
-              ? `${item.page}쪽`
-              : null,
-          ]
-            .filter(Boolean)
-            .join(' · ');
-
-          return (
-            <blockquote
-              key={`${item.conditionId ?? 'evidence'}-${index}`}
-              className="rounded-lg bg-gray-50 px-3 py-3 text-sm"
-            >
-              {item.quote && (
-                <p className="whitespace-pre-wrap break-words text-gray-800">
-                  “{item.quote}”
-                </p>
-              )}
-
-              {locationText && (
-                <p className="mt-2 text-xs text-gray-500">
-                  {locationText}
-                </p>
-              )}
-
-              {item.explanation && (
-                <p className="mt-2 text-xs leading-relaxed text-gray-600">
-                  {item.explanation}
-                </p>
-              )}
-
-              {item.documentId != null && (
-                <DocumentLink
-                  scholarshipId={scholarshipId}
-                  documentId={item.documentId}
-                  fileName={
-                    document?.fileName ||
-                    '판정 근거 첨부파일 열기'
-                  }
-                  fileType={document?.fileType}
-                />
-              )}
-
-              {itemSourceUrl && (
-                <a
-                  href={itemSourceUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-2 inline-block text-xs font-semibold text-blue-600 hover:underline"
-                >
-                  공고 원문 확인 ↗
-                </a>
-              )}
-            </blockquote>
-          );
-        })
-      )}
-
-      {documents.length > 0 && (
-        <div className="border-t border-gray-200 pt-3">
-          <h5 className="mb-2 text-sm font-semibold text-gray-900">
-            판정 근거 관련 첨부파일
-          </h5>
-
-          <div className="space-y-2">
-            {documents.map((document, index) => (
-              <DocumentLink
-                key={document.documentId ?? index}
-                scholarshipId={scholarshipId}
-                documentId={document.documentId}
-                fileName={document.fileName}
-                fileType={document.fileType}
-              />
-            ))}
-          </div>
-        </div>
-      )}
-
-      {items.length === 0 &&
-        sourceUrl && (
-          <a
-            href={sourceUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-block text-sm font-semibold text-blue-600 hover:underline"
-          >
-            공고 원문 확인 ↗
-          </a>
-        )}
-    </div>
-  );
-}
-// 장학금 추천 결과 카드
-function ResultCard({
-  item,
-  analysisId,
-  onOpenDetail,
-}) {
-  const [showEvidence, setShowEvidence] =
-    useState(false);
-
-  const eligibility =
-    ELIGIBILITY[item.eligibilityStatus] ??
-    ELIGIBILITY.NEEDS_REVIEW;
-
-  const period =
-    PERIOD[item.applicationPeriodStatus] ??
-    PERIOD.UNKNOWN;
-
-  const dday =
-    item.applicationPeriodStatus === 'OPEN'
-      ? getDday(item.applicationEndAt)
-      : null;
-
-  const unmetConditions =
-    toArray(item.unmetConditions);
-
-  const unresolvedConditions =
-    toArray(item.unresolvedConditions);
-
-  const reasons =
-    toArray(item.reasons);
-
-  const sourceUrl =
-    normalizeSourceUrl(item.sourceUrl);
-
-  const isEligible =
-    item.eligibilityStatus === 'ELIGIBLE';
-
-  const hasConditions =
-    unmetConditions.length > 0 ||
-    unresolvedConditions.length > 0;
-
-  return (
-    <Card
-      padding="small"
-      className={`!border-2 ${eligibility.card}`}
-    >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-
-          <div className="mb-2 flex flex-wrap items-center gap-2">
-            <Badge variant={eligibility.badge}>
-              {eligibility.label}
-            </Badge>
-
-            <Badge variant={period.badge}>
-              {period.label}
-            </Badge>
-
-            {dday && (
-              <Badge variant="warning">
-                {dday}
-              </Badge>
-            )}
-          </div>
-
-          <h3 className="break-words text-lg font-bold text-gray-900">
-            {item.title}
-          </h3>
-
-          <p className="mt-1 text-sm text-gray-500">
-            마감{' '}
-            {formatDate(
-              item.applicationEndAt
-            )}
-
-            {item.applicationPeriodMessage &&
-              ` · ${item.applicationPeriodMessage}`}
-          </p>
-        </div>
-      </div>
-
-      {isEligible ? (
-        <p className="mt-3 text-sm font-medium text-blue-700">
-          ✓{' '}
-          {reasons[0] ||
-            '모든 필수 지원 조건을 충족했습니다.'}
-        </p>
-      ) : hasConditions ? (
-        <ul className="mt-3 space-y-2">
-
-          {unmetConditions.map(
-            (condition, index) => (
-              <ConditionRow
-                key={`unmet-${condition.conditionId ?? index}-${index}`}
-                condition={condition}
-                tone="border-orange-200 bg-orange-50 text-orange-800"
-              />
-            )
-          )}
-
-          {unresolvedConditions.map(
-            (condition, index) => (
-              <ConditionRow
-                key={`unresolved-${condition.conditionId ?? index}-${index}`}
-                condition={condition}
-                tone="border-gray-200 bg-gray-50 text-gray-700"
-              />
-            )
-          )}
-        </ul>
-      ) : (
-        <div className="mt-3 rounded-lg bg-gray-50 p-3 text-sm text-gray-700">
-          {reasons.length > 0
-            ? reasons.join(' · ')
-            : '자세한 지원 자격조건은 공고 원문에서 확인해 주세요.'}
-        </div>
-      )}
-
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <Button
-          variant="outline"
-          className="!min-h-[38px] !py-1.5"
-          onClick={() =>
-            setShowEvidence(
-              (previous) => !previous
-            )
-          }
-        >
-          {showEvidence
-            ? '근거 닫기'
-            : '판정 근거 보기'}
-        </Button>
-
-        <Button
-          variant="ghost"
-          className="!min-h-[38px] !py-1.5"
-          onClick={() =>
-            onOpenDetail(
-              item.scholarshipId
-            )
-          }
-        >
-          공고 상세
-        </Button>
-
-        {sourceUrl && (
-          <a
-            href={sourceUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="px-2 text-sm font-semibold text-blue-600 hover:underline"
-          >
-            공고 원문 ↗
-          </a>
-        )}
-      </div>
-
-      {showEvidence && (
-        <div className="mt-4 border-t border-gray-200 pt-4">
-          <Evidence
-            analysisId={analysisId}
-            scholarshipId={
-              item.scholarshipId
-            }
-          />
-        </div>
-      )}
-    </Card>
-  );
-}
-
 // 추천 결과가 없을 때 안내
 function EmptyResults({
   analysis,
   filter,
   totalItems,
+  hiddenItemsCount = 0,
 }) {
+  // 현재 분석 결과의 모든 공고를 숨긴 경우
+  if (
+    totalItems === 0 &&
+    hiddenItemsCount > 0
+  ) {
+    return (
+      <Card className="px-5 py-12 text-center">
+        <h3 className="font-bold text-gray-800">
+          모든 추천 공고를 숨겼어요
+        </h3>
+
+        <p className="mt-3 text-sm leading-relaxed text-gray-600">
+          현재 분석 결과에서 {hiddenItemsCount}개의
+          장학금 공고를 숨겼어요.
+        </p>
+
+        <p className="mt-2 text-sm leading-relaxed text-gray-500">
+          상단의 숨긴 공고 메뉴에서 공고를
+          복구하면 다시 확인할 수 있어요.
+        </p>
+      </Card>
+    );
+  }
+
+  // 선택한 판정 상태에 해당하는 공고가 없는 경우
   if (totalItems > 0) {
     return (
       <Card className="py-10 text-center">
@@ -871,6 +332,7 @@ function ResultsPage() {
   const [analysis, setAnalysis] =
     useState(null);
 
+  // 서버에서 받은 원본 추천 결과
   const [items, setItems] =
     useState([]);
 
@@ -880,6 +342,12 @@ function ResultsPage() {
   const [detailId, setDetailId] =
     useState(null);
 
+  const [evidenceItem, setEvidenceItem] =
+    useState(null);
+
+  const [sort, setSort] =
+    useState('RECOMMENDED');
+
   const userId = useAuthStore(
     (state) => state.userId
   );
@@ -887,6 +355,11 @@ function ResultsPage() {
   const accessToken = useAuthStore(
     (state) => state.accessToken
   );
+
+  // 북마크 및 숨기기 상태 관리
+  const {
+    filterVisibleItems,
+  } = useScholarshipActions();
 
   const runRef = useRef(0);
 
@@ -1225,6 +698,7 @@ function ResultsPage() {
     setItems([]);
     setFilter('ALL');
     setDetailId(null);
+    setEvidenceItem(null);
 
     runAnalysis(true);
   };
@@ -1237,6 +711,7 @@ function ResultsPage() {
     setItems([]);
     setFilter('ALL');
     setDetailId(null);
+    setEvidenceItem(null);
 
     runAnalysis();
 
@@ -1245,8 +720,19 @@ function ResultsPage() {
     };
   }, [runAnalysis]);
 
-  // 판정 상태별 개수
-  const counts = items.reduce(
+  // 숨긴 공고를 제외한 추천 대상
+  // 원본 items는 유지하여 복구 시 즉시 다시 표시
+  const activeItems = useMemo(
+    () => filterVisibleItems(items),
+    [items, filterVisibleItems]
+  );
+
+  // 현재 분석 결과에 포함된 숨긴 공고 개수
+  const hiddenItemsCount =
+    items.length - activeItems.length;
+
+  // 숨긴 공고를 제외한 판정 상태별 개수
+  const counts = activeItems.reduce(
     (acc, item) => {
       const status =
         ELIGIBILITY[
@@ -1263,11 +749,45 @@ function ResultsPage() {
     {}
   );
 
-  // 선택한 필터에 해당하는 결과
-  const visibleItems =
+  // 공고 상세로 조건 충족도 계산
+  // 숨긴 공고를 복구할 때 기존 상세 정보 재사용
+  const scholarshipIds = useMemo(
+    () => items.map(
+      (item) => item.scholarshipId
+    ),
+    [items]
+  );
+
+  const details =
+    useScholarshipDetails(scholarshipIds);
+
+  const detailOf = (item) =>
+    details[String(item.scholarshipId)] ?? null;
+
+  const fulfillmentOf = (item) =>
+    getFulfillment(item, detailOf(item));
+
+  const scoreOf = (item) =>
+    getFitScore(item, fulfillmentOf(item));
+
+  // 숨긴 공고를 제외한 1·2·3순위
+  const topItems = pickTopRecommendations(
+    activeItems,
+    scoreOf
+  );
+
+  const rankOf = new Map(
+    topItems.map((item, index) => [
+      item.scholarshipId,
+      index + 1,
+    ])
+  );
+
+  // 숨긴 공고 제외 후 판정 상태 필터 및 정렬 적용
+  const visibleItems = sortRecommendations(
     filter === 'ALL'
-      ? items
-      : items.filter((item) => {
+      ? activeItems
+      : activeItems.filter((item) => {
           const status =
             ELIGIBILITY[
               item.eligibilityStatus
@@ -1276,7 +796,10 @@ function ResultsPage() {
               : 'NEEDS_REVIEW';
 
           return status === filter;
-        });
+        }),
+    sort,
+    scoreOf
+  );
 
   const exclusions = toArray(
     analysis?.exclusions
@@ -1423,6 +946,17 @@ function ResultsPage() {
             ))}
           </div>
 
+          {/* 1·2·3순위 추천 */}
+          <TopRecommendations
+            items={topItems}
+            fulfillmentOf={fulfillmentOf}
+            scoreOf={scoreOf}
+            onOpenEvidence={setEvidenceItem}
+            onOpenDetail={(item) =>
+              setDetailId(item.scholarshipId)
+            }
+          />
+
           {/* 분석에서 제외된 공고 */}
           {analysis?.excludedCount > 0 && (
             <div className="mb-4 rounded-lg border border-gray-200 bg-gray-50 p-3">
@@ -1456,68 +990,127 @@ function ResultsPage() {
             </div>
           )}
 
-          {/* 판정 결과 필터 */}
-          <div
-            role="tablist"
-            aria-label="판정 결과"
-            className="mb-4 flex flex-wrap gap-2"
-          >
-            {FILTERS.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                role="tab"
-                aria-selected={
-                  filter === option.value
-                }
-                onClick={() =>
-                  setFilter(option.value)
-                }
-                className={`rounded-full px-4 py-1.5 text-sm font-semibold ${
-                  filter === option.value
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-white text-gray-700 ring-1 ring-gray-300 hover:bg-gray-50'
-                }`}
-              >
-                {option.label}
+          {/* 판정 결과 필터 · 정렬 */}
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div
+              role="tablist"
+              aria-label="판정 결과"
+              className="flex flex-wrap gap-2"
+            >
+              {FILTERS.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="tab"
+                  aria-selected={
+                    filter === option.value
+                  }
+                  onClick={() =>
+                    setFilter(option.value)
+                  }
+                  className={`rounded-full px-4 py-1.5 text-sm font-semibold ${
+                    filter === option.value
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-white text-gray-700 ring-1 ring-gray-300 hover:bg-gray-50'
+                  }`}
+                >
+                  {option.label}
 
-                {option.value !== 'ALL' &&
-                  ` ${counts[option.value] ?? 0}`}
-              </button>
-            ))}
+                  {option.value !== 'ALL' &&
+                    ` ${counts[option.value] ?? 0}`}
+                </button>
+              ))}
+            </div>
+
+            <label className="flex items-center gap-2 text-sm text-gray-600">
+              <span className="sr-only sm:not-sr-only">
+                정렬
+              </span>
+
+              <select
+                value={sort}
+                onChange={(event) =>
+                  setSort(event.target.value)
+                }
+                className="min-h-[38px] rounded-lg border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-700"
+              >
+                {SORT_OPTIONS.map((option) => (
+                  <option
+                    key={option.value}
+                    value={option.value}
+                  >
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
+
+          {/* 사용자가 숨긴 공고 안내 */}
+          {hiddenItemsCount > 0 && (
+            <p className="mb-4 text-xs leading-relaxed text-gray-500">
+              숨긴 공고 {hiddenItemsCount}개는
+              추천 목록과 순위에서 제외되었어요.
+              상단 숨긴 공고 메뉴에서 복구할 수 있어요.
+            </p>
+          )}
 
           {/* 추천 결과 목록 */}
           {visibleItems.length === 0 ? (
             <EmptyResults
               analysis={analysis}
               filter={filter}
-              totalItems={items.length}
+              totalItems={activeItems.length}
+              hiddenItemsCount={hiddenItemsCount}
             />
           ) : (
             <div className="flex flex-col gap-4">
-              {visibleItems.map(
-                (item) => (
-                  <ResultCard
-                    key={`${analysis.analysisId}-${item.scholarshipId}`}
-                    item={item}
-                    analysisId={
-                      analysis.analysisId
-                    }
-                    onOpenDetail={
-                      setDetailId
-                    }
-                  />
-                )
-              )}
+              {visibleItems.map((item) => (
+                <ResultCard
+                  key={`${analysis.analysisId}-${item.scholarshipId}`}
+                  item={item}
+                  detail={detailOf(item)}
+                  fulfillment={fulfillmentOf(item)}
+                  fitScore={scoreOf(item)}
+                  rank={rankOf.get(item.scholarshipId)}
+                  onOpenEvidence={setEvidenceItem}
+                  onOpenDetail={(target) =>
+                    setDetailId(target.scholarshipId)
+                  }
+                  actions={
+                    <ScholarshipActionButtons
+                      scholarship={item}
+                    />
+                  }
+                />
+              ))}
             </div>
           )}
         </>
       )}
 
+      {/* 판정 근거 모달 */}
+      <EvidenceModal
+        item={evidenceItem}
+        detail={
+          evidenceItem
+            ? detailOf(evidenceItem)
+            : null
+        }
+        analysisId={analysis?.analysisId}
+        onClose={() => setEvidenceItem(null)}
+      />
+
       {/* 공고 상세 모달 */}
       <ScholarshipModal
         scholarshipId={detailId}
+        item={
+          items.find(
+            (entry) =>
+              String(entry.scholarshipId) ===
+              String(detailId)
+          ) ?? null
+        }
         onClose={() =>
           setDetailId(null)
         }

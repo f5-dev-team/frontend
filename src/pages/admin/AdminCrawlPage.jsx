@@ -22,11 +22,30 @@ const statusFilterOptions = [
 
 const getMeta = (status) => crawlStatusMeta[status] ?? { label: status, badge: 'neutral' };
 
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+// 최근 실행 기록으로 요약(마지막 실행, 최근 7일 합계)을 만든다.
+const summarizeRuns = (runs) => {
+  const since = Date.now() - WEEK_MS;
+  const weekRuns = runs.filter((run) => run.startedAt && new Date(run.startedAt).getTime() >= since);
+  const sum = (key) => weekRuns.reduce((total, run) => total + (run[key] ?? 0), 0);
+  const latest = [...runs].sort((a, b) => new Date(b.startedAt) - new Date(a.startedAt))[0] ?? null;
+
+  return {
+    latest,
+    weekRunCount: weekRuns.length,
+    weekDiscovered: sum('discoveredCount'),
+    weekCollected: sum('collectedCount'),
+    weekFailed: sum('failedCount'),
+  };
+};
+
 function AdminCrawlPage() {
   const [runs, setRuns] = useState([]);
   const [statusFilter, setStatusFilter] = useState('all');
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const [summary, setSummary] = useState(null);
 
   const [selectedRun, setSelectedRun] = useState(null);
   const [detailError, setDetailError] = useState('');
@@ -53,6 +72,17 @@ function AdminCrawlPage() {
     loadRuns();
   }, [loadRuns]);
 
+  // 요약은 결과 필터와 상관없이 전체 기록 기준으로 계산한다.
+  const loadSummary = useCallback(() => {
+    return getCrawlRuns({ page: 0, size: 50 })
+      .then((result) => setSummary(summarizeRuns(result.items)))
+      .catch(() => setSummary(null));
+  }, []);
+
+  useEffect(() => {
+    loadSummary();
+  }, [loadSummary]);
+
   const openDetail = async (crawlRunId) => {
     setSelectedRun(null);
     setDetailError('');
@@ -70,6 +100,45 @@ function AdminCrawlPage() {
       <p className="mt-2 text-sm text-gray-600">
         장학금 공고 수집 작업의 실행 기록을 확인합니다.
       </p>
+
+      {/* 요약 */}
+      {summary && (
+        <section className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="rounded-xl border border-gray-200 bg-white px-4 py-3">
+            <p className="text-xs font-medium text-gray-500">마지막 실행</p>
+            {summary.latest ? (
+              <>
+                <div className="mt-1">
+                  <Badge variant={getMeta(summary.latest.status).badge}>
+                    {getMeta(summary.latest.status).label}
+                  </Badge>
+                </div>
+                <p className="mt-1 whitespace-nowrap text-xs text-gray-500">
+                  {formatDateTime(summary.latest.startedAt)}
+                </p>
+              </>
+            ) : (
+              <p className="mt-1 text-sm text-gray-400">기록 없음</p>
+            )}
+          </div>
+          <div className="rounded-xl border border-gray-200 bg-white px-4 py-3">
+            <p className="text-xs font-medium text-gray-500">최근 7일 실행</p>
+            <p className="mt-1 text-2xl font-bold text-gray-900">{summary.weekRunCount}회</p>
+          </div>
+          <div className="rounded-xl border border-gray-200 bg-white px-4 py-3">
+            <p className="text-xs font-medium text-gray-500">최근 7일 발견 · 수집</p>
+            <p className="mt-1 text-2xl font-bold text-blue-600">
+              {summary.weekDiscovered} · {summary.weekCollected}
+            </p>
+          </div>
+          <div className="rounded-xl border border-gray-200 bg-white px-4 py-3">
+            <p className="text-xs font-medium text-gray-500">최근 7일 실패</p>
+            <p className={`mt-1 text-2xl font-bold ${summary.weekFailed ? 'text-red-600' : 'text-gray-900'}`}>
+              {summary.weekFailed}건
+            </p>
+          </div>
+        </section>
+      )}
 
       {/* 필터 + 새로고침 */}
       <section className="mt-6 rounded-xl border border-gray-200 bg-white p-5 sm:p-6">
@@ -93,6 +162,7 @@ function AdminCrawlPage() {
             onClick={() => {
               setIsLoading(true);
               loadRuns();
+              loadSummary();
             }}
             disabled={isLoading}
           >

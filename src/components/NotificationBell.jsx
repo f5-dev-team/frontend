@@ -18,6 +18,28 @@ import {
 
 const PREVIEW_COUNT = 5;
 
+// 상단 메뉴와 동일한 스타일의 알림 아이콘
+function BellIcon({
+  className = 'h-6 w-6',
+}) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M18 9a6 6 0 0 0-12 0c0 5-1.5 7-3 8h18c-1.5-1-3-3-3-8" />
+      <path d="M10 20a2 2 0 0 0 4 0" />
+    </svg>
+  );
+}
+
 export default function NotificationBell() {
   const navigate = useNavigate();
 
@@ -105,21 +127,23 @@ export default function NotificationBell() {
   return (
     <div
       ref={wrapperRef}
-      className="relative"
+      className="relative flex h-10 w-10 shrink-0 items-center justify-center"
     >
       <button
         type="button"
         onClick={handleToggle}
         aria-label={`알림 ${unreadCount}개 안 읽음`}
         aria-expanded={isOpen}
-        className="relative flex h-10 w-10 items-center justify-center rounded-full text-xl hover:bg-gray-100"
+        title="알림"
+        className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-gray-600 transition-colors hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
       >
-        <span aria-hidden="true">
-          🔔
-        </span>
+        <BellIcon />
 
         {unreadCount > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 min-w-[20px] rounded-full bg-red-500 px-1.5 text-center text-xs font-bold leading-5 text-white">
+          <span
+            aria-hidden="true"
+            className="absolute -right-0.5 -top-0.5 min-w-[20px] rounded-full bg-red-500 px-1.5 text-center text-xs font-bold leading-5 text-white"
+          >
             {unreadCount > 99
               ? '99+'
               : unreadCount}
@@ -128,7 +152,7 @@ export default function NotificationBell() {
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg">
+        <div className="absolute right-0 top-full z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg">
 
           <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
             <p className="font-bold text-gray-900">

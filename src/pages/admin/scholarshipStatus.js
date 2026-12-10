@@ -18,3 +18,15 @@ export const getNoticeStatus = (scholarship, now = Date.now()) => {
   if (applicationStartAt && Date.parse(applicationStartAt) > now) return 'upcoming';
   return 'open';
 };
+
+// 서버의 공고 처리 상태(processingStatus): PENDING, PROCESSING, READY, FAILED
+// PENDING/PROCESSING 공고는 추천 분석에서 빠질 수 있어 관리자에게 따로 보여 준다.
+export const processingStatusMeta = {
+  PENDING: { label: '처리 대기', badge: 'neutral' },
+  PROCESSING: { label: '처리 중', badge: 'neutral' },
+  READY: { label: '처리 완료', badge: 'success' },
+  FAILED: { label: '처리 실패', badge: 'warning' },
+};
+
+export const getProcessingMeta = (status) =>
+  processingStatusMeta[status] ?? { label: status ?? '-', badge: 'neutral' };
