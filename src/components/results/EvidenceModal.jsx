@@ -723,15 +723,17 @@ export default function EvidenceModal({
               <Badge variant={eligibility.badge}>
                 {eligibility.label}
               </Badge>
-
-              <ConditionBattery
-                fulfillment={fulfillment}
-              />
             </div>
 
             <h3 className="break-words text-lg font-bold text-gray-900">
               {item.title}
             </h3>
+
+            <div className="mt-3">
+              <ConditionBattery
+                fulfillment={fulfillment}
+              />
+            </div>
           </div>
 
           <Evidence
