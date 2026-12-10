@@ -22,6 +22,7 @@ import ScholarshipModal from '../../components/ScholarshipModal';
 import ResultCard from '../../components/results/ResultCard';
 import EvidenceModal from '../../components/results/EvidenceModal';
 import TopRecommendations from '../../components/results/TopRecommendations';
+import ResultsHelp from '../../components/results/ResultsHelp';
 import ScholarshipActionButtons from '../../components/ScholarshipActionButtons';
 
 import { Button } from '../../components/ui';
@@ -32,11 +33,13 @@ import useScholarshipActions from '../../hooks/useScholarshipActions';
 import {
   getAnalysis,
   getRecommendations,
+  getTopRecommendations,
   getStudentProfile,
   requestAnalysis,
 } from '../../api';
 
 import useAuthStore from '../../store/useAuthStore';
+import useRecommendationStore from '../../store/useRecommendationStore';
 
 import {
   requestNotificationRefresh,
@@ -53,7 +56,6 @@ import {
   SORT_OPTIONS,
   getFitScore,
   getFulfillment,
-  pickTopRecommendations,
   sortRecommendations,
 } from '../../utils/recommendation';
 
@@ -137,7 +139,8 @@ const toArray = (value) =>
 // 추천 결과 전체 페이지 조회
 async function loadAllRecommendations(
   analysisId,
-  isCurrent
+  isCurrent,
+  serverSort = 'LATEST'
 ) {
   const pageSize = 100;
 
@@ -146,6 +149,7 @@ async function loadAllRecommendations(
     {
       page: 0,
       size: pageSize,
+      sort: serverSort,
     }
   );
 
@@ -180,6 +184,7 @@ async function loadAllRecommendations(
           {
             page,
             size: pageSize,
+            sort: serverSort,
           }
         );
 
@@ -347,6 +352,15 @@ function ResultsPage() {
 
   const [sort, setSort] =
     useState('RECOMMENDED');
+
+  const [sortedResult, setSortedResult] =
+    useState(null);
+
+  const [sortError, setSortError] =
+    useState('');
+
+  const [sortRetry, setSortRetry] =
+    useState(0);
 
   const userId = useAuthStore(
     (state) => state.userId
@@ -614,6 +628,11 @@ function ResultsPage() {
               sortItems(resultItems)
             );
 
+            // 캘린더 화면에서 쓸 수 있도록 결과 요약 저장
+            useRecommendationStore
+              .getState()
+              .saveItems(userId, resultItems, analysisId);
+
             setStep('DONE');
 
             // 기존 알림 갱신 기능 유지
@@ -771,10 +790,57 @@ function ResultsPage() {
     getFitScore(item, fulfillmentOf(item));
 
   // 숨긴 공고를 제외한 1·2·3순위
-  const topItems = pickTopRecommendations(
-    activeItems,
-    scoreOf
-  );
+  const [serverTopItems, setServerTopItems] = useState([]);
+  const [topError, setTopError] = useState('');
+
+  useEffect(() => {
+    const analysisId = analysis?.analysisId;
+
+    setServerTopItems([]);
+    setTopError('');
+
+    if (
+      analysisId == null ||
+      analysis?.status !== 'COMPLETED'
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+
+    getTopRecommendations(analysisId)
+      .then((result) => {
+        if (cancelled) return;
+
+        if (!Array.isArray(result?.items)) {
+          throw new Error('Invalid Top 3 response');
+        }
+
+        setServerTopItems(result.items);
+      })
+      .catch((error) => {
+        if (cancelled) return;
+
+        setTopError(
+          getErrorMessage(
+            error,
+            '\uC0C1\uC704 \uCD94\uCC9C \uACB0\uACFC\uB97C \uBD88\uB7EC\uC624\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4.'
+          )
+        );
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    analysis?.analysisId,
+    analysis?.status,
+    userId,
+    accessToken,
+    filterVisibleItems,
+  ]);
+
+  const topItems = filterVisibleItems(serverTopItems);
 
   const rankOf = new Map(
     topItems.map((item, index) => [
@@ -784,29 +850,114 @@ function ResultsPage() {
   );
 
   // 숨긴 공고 제외 후 판정 상태 필터 및 정렬 적용
-  const visibleItems = sortRecommendations(
+  const serverSort =
+    sort === 'LATEST'
+      ? 'LATEST'
+      : sort === 'DEADLINE'
+        ? 'DEADLINE_ASC'
+        : null;
+
+  const sortKey = JSON.stringify([
+    userId,
+    analysis?.analysisId,
+    serverSort,
+    sortRetry,
+  ]);
+
+  useEffect(() => {
+    setSortedResult(null);
+    setSortError('');
+
+    if (
+      step !== 'DONE' ||
+      !analysis?.analysisId ||
+      !serverSort
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const isCurrent = () => {
+      const auth = useAuthStore.getState();
+
+      return (
+        !cancelled &&
+        auth.userId === userId &&
+        auth.accessToken === accessToken
+      );
+    };
+
+    loadAllRecommendations(
+      analysis.analysisId,
+      isCurrent,
+      serverSort
+    )
+      .then((resultItems) => {
+        if (!isCurrent()) return;
+
+        setSortedResult({
+          key: sortKey,
+          items: resultItems,
+        });
+      })
+      .catch((error) => {
+        if (!isCurrent()) return;
+
+        setSortError(
+          getErrorMessage(
+            error,
+            '\uC815\uB82C \uACB0\uACFC\uB97C \uBD88\uB7EC\uC624\uC9C0 \uBABB\uD588\uC5B4\uC694.'
+          )
+        );
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    step,
+    analysis?.analysisId,
+    serverSort,
+    sortKey,
+    userId,
+    accessToken,
+    filterVisibleItems,
+  ]);
+
+  const sortLoading =
+    Boolean(serverSort) &&
+    sortedResult?.key !== sortKey &&
+    !sortError;
+
+  const orderedItems = serverSort
+    ? sortedResult?.key === sortKey
+      ? filterVisibleItems(sortedResult.items)
+      : []
+    : sortRecommendations(
+        activeItems,
+        sort,
+        scoreOf
+      );
+
+  const visibleItems =
     filter === 'ALL'
-      ? activeItems
-      : activeItems.filter((item) => {
+      ? orderedItems
+      : orderedItems.filter((item) => {
           const status =
-            ELIGIBILITY[
-              item.eligibilityStatus
-            ]
+            ELIGIBILITY[item.eligibilityStatus]
               ? item.eligibilityStatus
               : 'NEEDS_REVIEW';
 
           return status === filter;
-        }),
-    sort,
-    scoreOf
-  );
+        });
 
   const exclusions = toArray(
     analysis?.exclusions
   );
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+    <main className="mx-auto max-w-4xl px-4 pb-28 pt-10 sm:px-6">
 
       {/* 상단 제목 및 버튼 */}
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
@@ -947,6 +1098,15 @@ function ResultsPage() {
           </div>
 
           {/* 1·2·3순위 추천 */}
+          {topError && (
+            <p
+              role="alert"
+              className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700"
+            >
+              {topError}
+            </p>
+          )}
+
           <TopRecommendations
             items={topItems}
             fulfillmentOf={fulfillmentOf}
@@ -1056,7 +1216,28 @@ function ResultsPage() {
           )}
 
           {/* 추천 결과 목록 */}
-          {visibleItems.length === 0 ? (
+          {serverSort && sortError ? (
+            <Card className="py-8 text-center">
+              <p role="alert" className="mb-3 text-sm text-red-600">
+                {sortError}
+              </p>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setSortError('');
+                  setSortRetry((value) => value + 1);
+                }}
+              >
+                {'\uB2E4\uC2DC \uC2DC\uB3C4'}
+              </Button>
+            </Card>
+          ) : sortLoading ? (
+            <Card className="py-8 text-center">
+              <p role="status" className="text-sm text-gray-500">
+                {'\uC815\uB82C \uACB0\uACFC\uB97C \uBD88\uB7EC\uC624\uACE0 \uC788\uC5B4\uC694...'}
+              </p>
+            </Card>
+          ) : visibleItems.length === 0 ? (
             <EmptyResults
               analysis={analysis}
               filter={filter}
@@ -1115,6 +1296,9 @@ function ResultsPage() {
           setDetailId(null)
         }
       />
+
+      {/* 도움말 버튼 · 안내 */}
+      <ResultsHelp />
     </main>
   );
 }

@@ -13,6 +13,7 @@ import {
 import Card from '../../components/Card';
 import Alert from '../../components/Alert';
 import Modal from '../../components/Modal';
+import IncomeGuideModal from '../../components/IncomeGuideModal';
 
 import {
   globalColleges,
@@ -650,6 +651,8 @@ function ProfilePage() {
 
   const [formError, setFormError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  const [isIncomeGuideOpen, setIsIncomeGuideOpen] =
+    useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
 
@@ -1160,7 +1163,7 @@ function ProfilePage() {
   // 비로그인 사용자 안내
   if (role !== 'USER') {
     return (
-      <main className="min-h-screen bg-gray-100 px-4 py-10">
+      <main className="min-h-screen px-4 py-10">
         <div className="mx-auto max-w-3xl">
           <Card padding="large">
             <h1 className="text-2xl font-bold text-gray-900">
@@ -1188,7 +1191,7 @@ function ProfilePage() {
   // 로딩 및 조회 오류 화면
   if (isLoading || loadError) {
     return (
-      <main className="min-h-screen bg-gray-100 px-4 py-10">
+      <main className="min-h-screen px-4 py-10">
         <div className="mx-auto max-w-6xl">
           <Card padding="large">
             <h1 className="text-2xl font-bold text-gray-900">
@@ -1225,7 +1228,7 @@ function ProfilePage() {
   }
 
   return (
-    <main className="min-h-screen bg-gray-100 px-4 py-10 sm:px-6 lg:py-14">
+    <main className="min-h-screen px-4 py-10 sm:px-6 lg:py-14">
       <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
 
         {/* 학생 정보 입력 카드 */}
@@ -1493,6 +1496,17 @@ function ProfilePage() {
                     산정 완료를 선택하면 연도와 학기,
                     소득구간을 모두 입력해 주세요.
                   </p>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsIncomeGuideOpen(true)}
+                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-600 hover:text-blue-700 hover:underline"
+                  >
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full border border-blue-600 text-xs">
+                      ?
+                    </span>
+                    소득분위를 모르시나요?
+                  </button>
                 </div>
               </fieldset>
 
@@ -1807,6 +1821,11 @@ function ProfilePage() {
       </div>
 
       {/* 초기화 확인 모달 */}
+      <IncomeGuideModal
+        open={isIncomeGuideOpen}
+        onClose={() => setIsIncomeGuideOpen(false)}
+      />
+
       <Modal
         open={isResetModalOpen}
         onClose={closeResetModal}

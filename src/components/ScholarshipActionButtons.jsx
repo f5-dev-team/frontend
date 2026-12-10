@@ -1,3 +1,5 @@
+import { useRef, useState } from 'react';
+
 import useScholarshipActions from '../hooks/useScholarshipActions';
 
 // 북마크 아이콘
@@ -57,7 +59,11 @@ function ScholarshipActionButtons({
     isHidden,
     toggleBookmark,
     hideScholarship,
+    loading,
   } = useScholarshipActions();
+
+  const [pending, setPending] = useState(false);
+  const pendingRef = useRef(false);
 
   const scholarshipId = scholarship?.scholarshipId;
 
@@ -72,46 +78,84 @@ function ScholarshipActionButtons({
     return null;
   }
 
-  const handleBookmark = (event) => {
-    event.preventDefault();
-    event.stopPropagation();
+  const busy = loading || pending;
 
-    toggleBookmark(scholarship);
+  // 서버 요청 중 중복 클릭 방지
+  const runAction = async (action) => {
+    if (loading || pendingRef.current) {
+      return;
+    }
+
+    pendingRef.current = true;
+    setPending(true);
+
+    try {
+      await action();
+    } finally {
+      pendingRef.current = false;
+      setPending(false);
+    }
   };
 
-  const handleHide = (event) => {
+  // 북마크 등록 및 해제
+  const handleBookmark = async (event) => {
     event.preventDefault();
     event.stopPropagation();
 
-    hideScholarship(scholarship);
+    await runAction(() =>
+      toggleBookmark(scholarship)
+    );
+  };
+
+  // 북마크한 공고는 숨길 수 없음
+  const handleHide = async (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+
+    if (bookmarked) return;
+
+    await runAction(() =>
+      hideScholarship(scholarship)
+    );
   };
 
   const baseClassName =
     'inline-flex h-9 w-9 shrink-0 items-center ' +
     'justify-center rounded-lg transition-colors ' +
     'focus-visible:outline-none focus-visible:ring-2 ' +
-    'focus-visible:ring-blue-500';
+    'focus-visible:ring-blue-500 ' +
+    'disabled:cursor-not-allowed';
+
+  const bookmarkLabel = busy
+    ? '처리 중입니다.'
+    : bookmarked
+      ? '북마크 해제'
+      : '북마크 추가';
+
+  const hideLabel = busy
+    ? '처리 중입니다.'
+    : bookmarked
+      ? '북마크한 공고는 숨길 수 없어요. 북마크를 먼저 해제해 주세요.'
+      : '공고 숨기기';
 
   return (
     <div
       className={`flex shrink-0 items-center gap-1 ${className}`}
+      aria-busy={busy}
     >
       {/* 북마크 버튼 */}
       <button
         type="button"
         onClick={handleBookmark}
-        aria-label={
-          bookmarked ? '북마크 해제' : '북마크 추가'
-        }
+        disabled={busy}
+        aria-label={bookmarkLabel}
         aria-pressed={bookmarked}
-        title={
-          bookmarked ? '북마크 해제' : '북마크 추가'
-        }
+        title={bookmarkLabel}
         className={`${baseClassName} ${
           bookmarked
             ? 'bg-blue-50 text-blue-600 hover:bg-blue-100'
             : 'text-gray-400 hover:bg-blue-50 hover:text-blue-600'
-        }`}
+        } ${busy ? 'opacity-50' : ''}`}
       >
         <BookmarkIcon filled={bookmarked} />
       </button>
@@ -120,9 +164,14 @@ function ScholarshipActionButtons({
       <button
         type="button"
         onClick={handleHide}
-        aria-label="공고 숨기기"
-        title="공고 숨기기"
-        className={`${baseClassName} text-gray-400 hover:bg-gray-100 hover:text-gray-700`}
+        disabled={bookmarked || busy}
+        aria-label={hideLabel}
+        title={hideLabel}
+        className={`${baseClassName} ${
+          bookmarked
+            ? 'cursor-not-allowed text-gray-200'
+            : 'text-gray-400 hover:bg-gray-100 hover:text-gray-700'
+        } ${busy ? 'opacity-50' : ''}`}
       >
         <EyeOffIcon />
       </button>
@@ -130,7 +179,6 @@ function ScholarshipActionButtons({
   );
 }
 
-// 다른 컴포넌트에서도 아이콘을 사용할 수 있도록 내보내기
 export { BookmarkIcon, EyeOffIcon };
 
 export default ScholarshipActionButtons;

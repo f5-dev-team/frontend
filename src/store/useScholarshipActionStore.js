@@ -1,193 +1,273 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
 
-// 공고 ID를 문자열로 통일
+import {
+  getBookmarks,
+  getHiddenScholarships,
+  addBookmark,
+  removeBookmark as removeBookmarkApi,
+  hideScholarship as hideScholarshipApi,
+  restoreScholarship as restoreScholarshipApi,
+} from '../api';
+
+import useAuthStore from './useAuthStore';
+
 const normalizeId = (id) => String(id);
 
-// 사용자별 북마크 및 숨김 상태 관리
-const useScholarshipActionStore = create(
-  persist(
-    (set, get) => ({
-      userActions: {},
+const pendingRequests = new Set();
 
-      // 북마크 여부 확인
-      isBookmarked: (userId, scholarshipId) => {
-        if (userId == null || scholarshipId == null) {
-          return false;
-        }
+const getSession = (userId) => {
+  const auth = useAuthStore.getState();
 
-        const actions =
-          get().userActions[normalizeId(userId)] ?? {};
+  if (
+    userId == null ||
+    auth.role !== 'USER' ||
+    String(auth.userId) !== String(userId) ||
+    !auth.accessToken
+  ) {
+    return null;
+  }
 
-        return (
-          actions[normalizeId(scholarshipId)]?.status ===
-          'BOOKMARKED'
-        );
-      },
+  return auth.accessToken;
+};
 
-      // 숨김 여부 확인
-      isHidden: (userId, scholarshipId) => {
-        if (userId == null || scholarshipId == null) {
-          return false;
-        }
+const isSameSession = (userId, token) =>
+  Boolean(token) && getSession(userId) === token;
 
-        const actions =
-          get().userActions[normalizeId(userId)] ?? {};
+// 서버 목록 전체 조회
+const fetchAll = async (fetchPage) => {
+  const items = [];
+  let page = 0;
 
-        return (
-          actions[normalizeId(scholarshipId)]?.status ===
-          'HIDDEN'
-        );
-      },
+  while (true) {
+    const result = await fetchPage({
+      page,
+      size: 100,
+    });
 
-      // 북마크 등록 및 해제
-      toggleBookmark: (userId, scholarship) => {
-        if (
-          userId == null ||
-          scholarship?.scholarshipId == null
-        ) {
-          return;
-        }
-
-        const userKey = normalizeId(userId);
-        const scholarshipKey = normalizeId(
-          scholarship.scholarshipId
-        );
-
-        set((state) => {
-          const actions = {
-            ...(state.userActions[userKey] ?? {}),
-          };
-
-          const current = actions[scholarshipKey];
-
-          if (current?.status === 'BOOKMARKED') {
-            delete actions[scholarshipKey];
-          } else {
-            actions[scholarshipKey] = {
-              scholarshipId: scholarship.scholarshipId,
-              title: scholarship.title ?? '장학금 공고',
-              applicationEndAt:
-                scholarship.applicationEndAt ?? null,
-              status: 'BOOKMARKED',
-              updatedAt: new Date().toISOString(),
-            };
-          }
-
-          return {
-            userActions: {
-              ...state.userActions,
-              [userKey]: actions,
-            },
-          };
-        });
-      },
-
-      // 공고 숨기기
-      hideScholarship: (userId, scholarship) => {
-        if (
-          userId == null ||
-          scholarship?.scholarshipId == null
-        ) {
-          return;
-        }
-
-        const userKey = normalizeId(userId);
-        const scholarshipKey = normalizeId(
-          scholarship.scholarshipId
-        );
-
-        set((state) => ({
-          userActions: {
-            ...state.userActions,
-
-            [userKey]: {
-              ...(state.userActions[userKey] ?? {}),
-
-              [scholarshipKey]: {
-                scholarshipId: scholarship.scholarshipId,
-                title: scholarship.title ?? '장학금 공고',
-                applicationEndAt:
-                  scholarship.applicationEndAt ?? null,
-                status: 'HIDDEN',
-                updatedAt: new Date().toISOString(),
-              },
-            },
-          },
-        }));
-      },
-
-      // 숨긴 공고 복구
-      restoreScholarship: (userId, scholarshipId) => {
-        if (userId == null || scholarshipId == null) {
-          return;
-        }
-
-        const userKey = normalizeId(userId);
-        const scholarshipKey = normalizeId(scholarshipId);
-
-        set((state) => {
-          const actions = {
-            ...(state.userActions[userKey] ?? {}),
-          };
-
-          if (actions[scholarshipKey]?.status !== 'HIDDEN') {
-            return state;
-          }
-
-          delete actions[scholarshipKey];
-
-          return {
-            userActions: {
-              ...state.userActions,
-              [userKey]: actions,
-            },
-          };
-        });
-      },
-
-      // 북마크 해제
-      removeBookmark: (userId, scholarshipId) => {
-        if (userId == null || scholarshipId == null) {
-          return;
-        }
-
-        const userKey = normalizeId(userId);
-        const scholarshipKey = normalizeId(scholarshipId);
-
-        set((state) => {
-          const actions = {
-            ...(state.userActions[userKey] ?? {}),
-          };
-
-          if (
-            actions[scholarshipKey]?.status !== 'BOOKMARKED'
-          ) {
-            return state;
-          }
-
-          delete actions[scholarshipKey];
-
-          return {
-            userActions: {
-              ...state.userActions,
-              [userKey]: actions,
-            },
-          };
-        });
-      },
-    }),
-
-    {
-      name: 'janghakfit-scholarship-actions',
-
-      storage: createJSONStorage(() => localStorage),
-
-      partialize: (state) => ({
-        userActions: state.userActions,
-      }),
+    if (Array.isArray(result)) {
+      return result;
     }
-  )
-);
+
+    if (!Array.isArray(result?.items)) {
+      throw new Error('공고 목록 응답 형식이 올바르지 않습니다.');
+    }
+
+    items.push(...result.items);
+
+    page += 1;
+
+    if (page >= (result.totalPages ?? 1)) {
+      break;
+    }
+  }
+
+  return items;
+};
+
+const normalizeItem = (item, status) => ({
+  ...item,
+  scholarshipId: item.scholarshipId,
+  title: item.title ?? '장학금 공고',
+  applicationEndAt: item.applicationEndAt ?? null,
+  status,
+  updatedAt:
+    item.updatedAt ??
+    item.bookmarkedAt ??
+    item.hiddenAt ??
+    item.createdAt ??
+    null,
+});
+
+const useScholarshipActionStore = create((set, get) => ({
+  userActions: {},
+  loading: false,
+  error: null,
+
+  // 서버에 저장된 북마크 및 숨김 목록 조회
+  loadActions: async (userId) => {
+    const token = getSession(userId);
+
+    if (!token) return false;
+
+    const userKey = normalizeId(userId);
+
+    set({ loading: true, error: null });
+
+    try {
+      const [bookmarks, hidden] = await Promise.all([
+        fetchAll(getBookmarks),
+        fetchAll(getHiddenScholarships),
+      ]);
+
+      if (!isSameSession(userId, token)) {
+        return false;
+      }
+
+      const actions = {};
+
+      for (const item of bookmarks) {
+        if (item.scholarshipId == null) continue;
+
+        actions[normalizeId(item.scholarshipId)] =
+          normalizeItem(item, 'BOOKMARKED');
+      }
+
+      for (const item of hidden) {
+        if (item.scholarshipId == null) continue;
+
+        actions[normalizeId(item.scholarshipId)] =
+          normalizeItem(item, 'HIDDEN');
+      }
+
+      set((state) => ({
+        userActions: {
+          ...state.userActions,
+          [userKey]: actions,
+        },
+        loading: false,
+        error: null,
+      }));
+
+      return true;
+    } catch (error) {
+      if (isSameSession(userId, token)) {
+        set({
+          loading: false,
+          error:
+            error.response?.data?.detail ??
+            error.message ??
+            '공고 목록을 불러오지 못했습니다.',
+        });
+      }
+
+      return false;
+    }
+  },
+
+  // 북마크 여부 확인
+  isBookmarked: (userId, scholarshipId) =>
+    get().userActions[normalizeId(userId)]?.[
+      normalizeId(scholarshipId)
+    ]?.status === 'BOOKMARKED',
+
+  // 숨김 여부 확인
+  isHidden: (userId, scholarshipId) =>
+    get().userActions[normalizeId(userId)]?.[
+      normalizeId(scholarshipId)
+    ]?.status === 'HIDDEN',
+
+  // 공통 서버 상태 변경 처리
+  changeAction: async (
+    userId,
+    scholarshipId,
+    operation
+  ) => {
+    const token = getSession(userId);
+
+    if (!token || scholarshipId == null) {
+      return false;
+    }
+
+    const requestKey =
+      `${userId}:${scholarshipId}`;
+
+    if (pendingRequests.has(requestKey)) {
+      return false;
+    }
+
+    pendingRequests.add(requestKey);
+
+    set({ error: null });
+
+    try {
+      await operation();
+
+      if (!isSameSession(userId, token)) {
+        return false;
+      }
+
+      await get().loadActions(userId);
+
+      return true;
+    } catch (error) {
+      if (!isSameSession(userId, token)) {
+        return false;
+      }
+
+      const conflict =
+        error.response?.status === 409;
+
+      const message = conflict
+        ? '북마크와 숨김은 동시에 설정할 수 없습니다. 기존 상태를 먼저 해제해 주세요.'
+        : error.response?.data?.detail ??
+          '공고 상태 변경에 실패했습니다.';
+
+      if (conflict) {
+        await get().loadActions(userId);
+      }
+
+      set({ error: message });
+
+      window.alert(message);
+
+      return false;
+    } finally {
+      pendingRequests.delete(requestKey);
+    }
+  },
+
+  // 북마크 등록 및 해제
+  toggleBookmark: async (userId, scholarship) => {
+    const scholarshipId = scholarship?.scholarshipId;
+
+    if (scholarshipId == null) return false;
+
+    if (get().isHidden(userId, scholarshipId)) {
+      return false;
+    }
+
+    return get().changeAction(
+      userId,
+      scholarshipId,
+      () =>
+        get().isBookmarked(userId, scholarshipId)
+          ? removeBookmarkApi(scholarshipId)
+          : addBookmark(scholarshipId)
+    );
+  },
+
+  // 공고 숨김
+  hideScholarship: async (userId, scholarship) => {
+    const scholarshipId = scholarship?.scholarshipId;
+
+    if (scholarshipId == null) return false;
+
+    if (get().isBookmarked(userId, scholarshipId)) {
+      return false;
+    }
+
+    return get().changeAction(
+      userId,
+      scholarshipId,
+      () => hideScholarshipApi(scholarshipId)
+    );
+  },
+
+  // 숨긴 공고 복구
+  restoreScholarship: (userId, scholarshipId) =>
+    get().changeAction(
+      userId,
+      scholarshipId,
+      () => restoreScholarshipApi(scholarshipId)
+    ),
+
+  // 북마크 해제
+  removeBookmark: (userId, scholarshipId) =>
+    get().changeAction(
+      userId,
+      scholarshipId,
+      () => removeBookmarkApi(scholarshipId)
+    ),
+}));
 
 export default useScholarshipActionStore;

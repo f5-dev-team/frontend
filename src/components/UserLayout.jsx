@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 import Header from './Header';
 import NotificationBell from './NotificationBell';
-import ScholarshipActionMenu from './ScholarshipActionMenu';
 import { ConfirmModal } from './Modal';
 import useAuthStore from '../store/useAuthStore';
 
@@ -12,12 +11,24 @@ const guestLinks = [
   { to: '/signup', label: '회원가입' },
 ];
 
+// 홈(첫 방문자용)과 알림(오른쪽 종 아이콘)은 메뉴에서 뺌
 const memberLinks = [
-  { to: '/', label: '홈' },
   { to: '/profile', label: '학생 정보' },
   { to: '/results', label: '추천 결과' },
-  { to: '/notifications', label: '알림' },
+  { to: '/calendar', label: '마감 캘린더' },
+  { to: '/bookmarks', label: '내 공고 관리', match: ['/bookmarks', '/hidden'] },
 ];
+
+// 사용자 화면 공통 배경: 위쪽에 옅은 하늘빛 + 아주 옅은 점무늬 (스크롤해도 고정)
+const PAGE_BACKGROUND = {
+  backgroundImage: [
+    'radial-gradient(ellipse 80% 420px at 50% -80px, rgba(147, 197, 253, 0.45), transparent 70%)',
+    'radial-gradient(600px 400px at 100% 100%, rgba(186, 230, 253, 0.35), transparent 70%)',
+    'radial-gradient(rgba(37, 99, 235, 0.07) 1px, transparent 1px)',
+  ].join(', '),
+  backgroundSize: '100% 100%, 100% 100%, 22px 22px',
+  backgroundAttachment: 'fixed',
+};
 
 function UserLayout() {
   const navigate = useNavigate();
@@ -34,7 +45,10 @@ function UserLayout() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div
+      className="min-h-screen bg-[#f4f7fb]"
+      style={PAGE_BACKGROUND}
+    >
       <Header
         title="장학핏"
         homePath="/"
@@ -43,7 +57,6 @@ function UserLayout() {
         actions={
           isMember && (
             <>
-              <ScholarshipActionMenu />
               <NotificationBell />
               <button
                 type="button"

@@ -13,6 +13,7 @@ import Alert from '../../components/Alert';
 import { adminLogin, login } from '../../api';
 import useAuthStore from '../../store/useAuthStore';
 import { getErrorMessage } from '../../utils/format';
+import { hasStudentProfile } from '../../utils/landing';
 
 // 장학금 판정 상태 안내 데이터
 const scholarshipStatuses = [
@@ -103,7 +104,11 @@ function LoginPage() {
       const session = await login({ email: normalizedEmail, password });
       setSession(session);
       // 로그인이 필요한 화면에서 넘어왔으면 그 화면으로 돌아간다.
-      navigate(location.state?.from ?? '/profile', { replace: true });
+      // 아니면 학생 정보가 있으면 추천 결과, 없으면 학생 정보 입력으로 간다.
+      const target =
+        location.state?.from ??
+        ((await hasStudentProfile()) ? '/results' : '/profile');
+      navigate(target, { replace: true });
     } catch (error) {
       // 관리자 계정으로 이 화면에서 로그인한 경우 관리자 화면으로 보낸다.
       try {
@@ -119,7 +124,7 @@ function LoginPage() {
   };
 
   return (
-    <main className="min-h-screen bg-gray-100 px-4 py-10 sm:px-6 lg:py-14">
+    <main className="min-h-screen px-4 py-10 sm:px-6 lg:py-14">
       <div className="mx-auto grid w-full min-w-0 max-w-5xl grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-2 lg:gap-10">
 
         {/* 로그인 카드 */}

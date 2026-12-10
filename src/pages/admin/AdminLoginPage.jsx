@@ -41,8 +41,9 @@ function AdminLoginPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10">
       <section className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-8 sm:p-10">
-        <h1 className="text-2xl font-bold text-blue-600">
-          장학핏 관리자
+        <h1 className="flex items-center gap-3">
+          <img src="/logo.png" alt="장학핏" className="h-11 w-auto" />
+          <span className="text-xl font-bold text-slate-800">관리자</span>
         </h1>
         <p className="mt-2 text-sm text-gray-500">
           관리자 계정으로 로그인해 주세요.

@@ -1,6 +1,8 @@
 // W-000: 사용자 홈페이지
 
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Navigate, useNavigate } from 'react-router-dom';
+import { hasStudentProfile } from '../../utils/landing';
 import useAuthStore from '../../store/useAuthStore';
 
 // 현재 서비스 대상 대학 설정
@@ -158,6 +160,30 @@ function HomePage() {
 
   const isLoggedIn = Boolean(accessToken) && role !== 'ADMIN';
 
+  // 로그인 + 학생 정보 저장 사용자는 추천 결과를 기본 화면으로
+  // 'CHECKING' → 'RESULTS' 또는 'HOME'
+  const [landing, setLanding] = useState(
+    role === 'USER' && accessToken ? 'CHECKING' : 'HOME'
+  );
+
+  useEffect(() => {
+    if (role !== 'USER' || !accessToken) {
+      setLanding('HOME');
+      return undefined;
+    }
+
+    let ignore = false;
+    setLanding('CHECKING');
+
+    hasStudentProfile().then((saved) => {
+      if (!ignore) setLanding(saved ? 'RESULTS' : 'HOME');
+    });
+
+    return () => {
+      ignore = true;
+    };
+  }, [role, accessToken]);
+
   // 비로그인 사용자는 로그인 페이지로 이동
   const handleServiceClick = (path) => {
     if (!isLoggedIn) {
@@ -167,6 +193,18 @@ function HomePage() {
 
     navigate(path);
   };
+
+  if (landing === 'RESULTS') {
+    return <Navigate to="/results" replace />;
+  }
+
+  if (landing === 'CHECKING') {
+    return (
+      <main className="flex min-h-[60vh] items-center justify-center bg-white">
+        <p className="text-sm text-gray-500">불러오는 중...</p>
+      </main>
+    );
+  }
 
   return (
     <main className="min-h-screen bg-white">
@@ -341,21 +379,21 @@ function HomePage() {
 
           </div>
 
-          <div className="grid grid-cols-2 gap-x-5 gap-y-8 md:grid-cols-4">
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4 md:gap-6">
 
             {services.map((service) => (
               <button
                 key={service.title}
                 type="button"
                 onClick={() => handleServiceClick(service.path)}
-                className="group flex flex-col items-center text-center"
+                className="group flex flex-col items-center rounded-2xl bg-white px-4 py-7 text-center shadow-sm ring-1 ring-blue-100 transition hover:shadow-md hover:ring-blue-200"
               >
 
-                <div className="mb-4 flex h-24 w-24 items-center justify-center rounded-full border border-blue-100 bg-white text-[#165a94] shadow-sm transition-all duration-200 group-hover:-translate-y-1 group-hover:border-blue-300 group-hover:bg-blue-600 group-hover:text-white group-hover:shadow-md">
+                <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-blue-50 text-[#165a94] transition-colors group-hover:bg-blue-600 group-hover:text-white">
 
                   <ServiceIcon
                     type={service.icon}
-                    className="h-10 w-10"
+                    className="h-7 w-7"
                   />
 
                 </div>
@@ -404,7 +442,7 @@ function HomePage() {
             {steps.map((step) => (
               <article
                 key={step.number}
-                className="relative rounded-xl border border-gray-200 bg-slate-50 p-6 text-center"
+                className="relative rounded-2xl border border-gray-100 bg-white p-6 text-center shadow-sm"
               >
 
                 <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-blue-100 font-bold text-blue-700">

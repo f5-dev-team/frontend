@@ -146,19 +146,16 @@ export const getFitScore = (
     INELIGIBLE: 0,
   }[item?.eligibilityStatus] ?? 35;
 
-  const ratio = fulfillment?.ratio ?? 0;
-
-  const reviewCount = toArray(
-    item?.unresolvedConditions
-  ).length;
-
-  const penalty = Math.min(reviewCount, 10);
+  const ratio =
+    fulfillment?.total > 0
+      ? fulfillment.ratio
+      : 0;
 
   return Math.max(
     0,
     Math.min(
       100,
-      Math.round(base + ratio * 30 - penalty)
+      Math.round(base + ratio * 30)
     )
   );
 };

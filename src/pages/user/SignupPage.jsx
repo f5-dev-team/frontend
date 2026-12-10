@@ -396,7 +396,7 @@ function SignupPage() {
   };
 
   return (
-    <main className="min-h-screen bg-gray-100 px-4 py-10 sm:px-6 lg:py-14">
+    <main className="min-h-screen px-4 py-10 sm:px-6 lg:py-14">
       <div className="mx-auto grid w-full max-w-5xl grid-cols-1 items-start gap-6 lg:grid-cols-2">
 
         {/* 회원가입 카드 */}
