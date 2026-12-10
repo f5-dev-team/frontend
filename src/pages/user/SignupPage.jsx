@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 
 import {
@@ -10,7 +10,6 @@ import {
 
 import Card from '../../components/Card';
 import Alert from '../../components/Alert';
-import Modal from '../../components/Modal';
 
 import {
   registerUser,
@@ -25,22 +24,19 @@ const terms = [
     id: 'service',
     label: '[필수] 서비스 이용약관',
     required: true,
-    content:
-      '서비스 이용약관 전문은 추후 확정된 약관 문서로 연결됩니다.',
+    url: 'https://app.notion.com/p/432d8879029580609f28f9e725b2b241?source=copy_link',
   },
   {
     id: 'privacy',
     label: '[필수] 개인정보 수집·이용',
     required: true,
-    content:
-      '개인정보 수집 및 이용 약관 전문은 추후 확정된 약관 문서로 연결됩니다.',
+    url: 'https://app.notion.com/p/432d8879029580fcb5f8fb525d47b574?source=copy_link',
   },
   {
     id: 'marketing',
     label: '[선택] 장학금 알림 수신',
     required: false,
-    content:
-      '장학금 알림 수신 동의 안내는 추후 확정된 약관 문서로 연결됩니다.',
+    url: 'https://app.notion.com/p/432d8879029580ae9044c5fb73ea719e?source=copy_link',
   },
 ];
 
@@ -97,14 +93,9 @@ function SignupPage() {
 
   const submittingRef = useRef(false);
 
-  // 약관 모달 상태 관리
-  const [activeTerm, setActiveTerm] = useState(null);
 
   const allAgreed = Object.values(agreements).every(Boolean);
 
-  const closeTermModal = useCallback(() => {
-    setActiveTerm(null);
-  }, []);
 
   // 기존 메시지 초기화
   const clearMessages = () => {
@@ -602,15 +593,15 @@ function SignupPage() {
                         }
                       />
 
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        onClick={() => setActiveTerm(term)}
-                        className="shrink-0 !min-h-0 !rounded-none !p-0 !text-blue-700 underline hover:!bg-transparent hover:!text-blue-900"
-                        aria-label={`${term.label} 보기`}
+                      <a
+                        href={term.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="shrink-0 font-semibold text-blue-700 underline hover:text-blue-900"
+                        aria-label={`${term.label} 보기 (새 탭)`}
                       >
                         보기
-                      </Button>
+                      </a>
                     </div>
                   ))}
                 </div>
@@ -708,22 +699,13 @@ function SignupPage() {
             />
 
             <p className="mt-4 border-t border-gray-300 pt-3 text-xs leading-relaxed text-gray-600">
-              ※ 약관 전문 및 보관 기간은 확정 후 기입
+              ※ 각 약관의 상세 내용은 보기 버튼을 통해 확인할 수 있어요.
             </p>
           </Card>
         </aside>
       </div>
 
-      {/* 공통 약관 보기 모달 */}
-      <Modal
-        open={Boolean(activeTerm)}
-        onClose={closeTermModal}
-        title={activeTerm?.label}
-        size="md"
-        closeButtonText="닫기"
-      >
-        <p>{activeTerm?.content}</p>
-      </Modal>
+
     </main>
   );
 }
