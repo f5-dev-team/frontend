@@ -1,65 +1,65 @@
-// 조건 충족도 배터리 표시
+// 조건 충족도 막대 (필수 조건 하나가 한 칸, 부모 폭을 모두 사용)
 // fulfillment: { met, total, ratio } 또는 null(불러오는 중)
 
-const LEVELS = [
-  { min: 1, bar: 'bg-green-500', text: 'text-green-700' },
-  { min: 0.6, bar: 'bg-lime-500', text: 'text-lime-700' },
-  { min: 0.3, bar: 'bg-amber-400', text: 'text-amber-700' },
-  { min: 0, bar: 'bg-orange-400', text: 'text-orange-700' },
-];
-
-export default function ConditionBattery({
-  fulfillment,
-  size = 'md',
-}) {
+export default function ConditionBattery({ fulfillment }) {
   if (!fulfillment) {
     return (
-      <span className="inline-flex items-center gap-2 text-xs text-gray-400">
-        <span className="h-4 w-10 animate-pulse rounded-sm bg-gray-200" />
+      <div className="w-full text-sm text-gray-500">
         충족도 계산 중
-      </span>
+        <div className="mt-1.5 h-2.5 w-full animate-pulse rounded-full bg-gray-200" />
+      </div>
     );
   }
 
-  const { met, total, ratio } = fulfillment;
+  const { met, total } = fulfillment;
 
-  const level =
-    LEVELS.find((item) => ratio >= item.min) ??
-    LEVELS[LEVELS.length - 1];
+  if (total === 0) {
+    return (
+      <div className="w-full text-sm font-semibold text-gray-600">
+        조건 정보 없음
+        <div className="mt-1.5 h-2.5 w-full rounded-full bg-gray-200" />
+      </div>
+    );
+  }
 
-  const width = size === 'lg' ? 'w-16' : 'w-10';
-  const height = size === 'lg' ? 'h-6' : 'h-4';
-  const percent = Math.round(ratio * 100);
+  const isFull = met === total;
+  const filled = isFull ? 'bg-green-600' : 'bg-blue-600';
+  const empty = 'bg-blue-100';
 
   return (
-    <span
-      className="inline-flex items-center gap-2"
-      title={
-        total > 0
-          ? `필수 조건 ${total}개 중 ${met}개 충족`
-          : '판정할 필수 조건이 없어요'
-      }
-    >
-      <span
+    <div className="w-full">
+      <div className="mb-1.5 flex flex-wrap justify-between gap-x-2 text-sm font-bold">
+        <span className="text-gray-900">
+          조건 {met}/{total} 충족
+        </span>
+
+        <span
+          className={
+            isFull ? 'text-green-700' : 'text-blue-700'
+          }
+        >
+          {isFull
+            ? '모두 충족했어요'
+            : `${total - met}개 남았어요`}
+        </span>
+      </div>
+
+      <div
         role="meter"
         aria-label="조건 충족도"
         aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={percent}
-        className={`relative inline-flex ${width} ${height} items-center rounded-sm border-2 border-gray-500 p-0.5`}
+        aria-valuemax={total}
+        aria-valuenow={met}
+        aria-valuetext={`필수 조건 ${total}개 중 ${met}개 충족`}
+        className={`flex w-full overflow-hidden rounded-full ${total > 12 ? 'gap-0.5' : 'gap-1'}`}
       >
-        <span
-          className={`h-full rounded-[1px] ${level.bar}`}
-          style={{ width: `${Math.max(percent, 4)}%` }}
-        />
-        <span className="absolute -right-1.5 top-1/2 h-2 w-1 -translate-y-1/2 rounded-r-sm bg-gray-500" />
-      </span>
-
-      <span className={`text-xs font-semibold ${level.text}`}>
-        {total > 0
-          ? `조건 ${met}/${total} 충족`
-          : '조건 정보 없음'}
-      </span>
-    </span>
+        {Array.from({ length: total }, (_, index) => (
+          <span
+            key={index}
+            className={`h-2.5 min-w-0 flex-1 ${index < met ? filled : empty}`}
+          />
+        ))}
+      </div>
+    </div>
   );
 }
