@@ -1,5 +1,5 @@
-// 선발결과 안내 페이지 (API-021)
-// 지원할 수 있는 모집 공고가 아니라 선발 결과·운영 안내 글을 모아 보는 곳.
+// 선발결과 안내 페이지 (API-021, noticeType=RESULT)
+// 지원할 수 있는 모집 공고가 아니라 선발 결과 발표 글을 모아 보는 곳. (기타 안내는 화면에 안 씀)
 // 학생 분석과 상관없이 열리고, 적격성·충족도·마감 배지는 붙이지 않는다.
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -14,12 +14,6 @@ const TABS = [
     label: '선발 결과',
     guide: '장학금 선발 결과, 합격자·추천 대상자 발표 글이에요. 제목을 누르면 학교 원문이 열려요.',
     empty: '아직 올라온 선발 결과 안내가 없어요.',
-  },
-  {
-    type: 'OTHER',
-    label: '기타 안내',
-    guide: '지급·등록·수혜 내역 확인, 근로 운영 같은 안내 글이에요. 신청하는 공고가 아니라 추천 목록에는 나오지 않아요.',
-    empty: '아직 올라온 기타 안내가 없어요.',
   },
 ];
 
@@ -64,14 +58,13 @@ function ExternalIcon({ className = 'h-4 w-4' }) {
 }
 
 export default function ResultNoticesPage() {
-  const [activeType, setActiveType] = useState('RESULT');
+  const activeType = 'RESULT';
   const [tabs, setTabs] = useState({
     RESULT: emptyTab(),
-    OTHER: emptyTab(),
   });
 
   // 탭별 요청 번호: 늦게 도착한 이전 응답이 지금 목록을 덮지 않게 한다.
-  const requestSeq = useRef({ RESULT: 0, OTHER: 0 });
+  const requestSeq = useRef({ RESULT: 0 });
 
   const load = useCallback(async (type, page) => {
     const seq = ++requestSeq.current[type];
@@ -117,10 +110,8 @@ export default function ResultNoticesPage() {
     }
   }, []);
 
-  // 처음 들어오면 두 탭을 모두 불러와 탭 옆 건수를 채운다.
   useEffect(() => {
     load('RESULT', 0);
-    load('OTHER', 0);
   }, [load]);
 
   const tab = TABS.find((item) => item.type === activeType);
@@ -137,42 +128,11 @@ export default function ResultNoticesPage() {
         선발결과 안내
       </h1>
 
-      <nav
-        aria-label="안내 공고 종류"
-        className="mt-5 flex gap-2 border-b border-gray-200"
-      >
-        {TABS.map((item) => {
-          const active = item.type === activeType;
-          const count = tabs[item.type].totalElements;
-
-          return (
-            <button
-              key={item.type}
-              type="button"
-              onClick={() => setActiveType(item.type)}
-              aria-pressed={active}
-              className={`-mb-px flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition-colors ${
-                active
-                  ? 'border-blue-600 text-blue-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-800'
-              }`}
-            >
-              {item.label}
-              {count != null && (
-                <span
-                  className={`rounded-full px-2 py-0.5 text-xs ${
-                    active
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-gray-100 text-gray-500'
-                  }`}
-                >
-                  {count}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </nav>
+      {state.totalElements != null && (
+        <p className="mt-2 text-sm text-gray-500">
+          전체 <b className="text-gray-900">{state.totalElements}</b>건
+        </p>
+      )}
 
       <p className="mt-4 rounded-xl bg-white px-4 py-3 text-sm text-gray-600 ring-1 ring-gray-200">
         {tab.guide}
@@ -223,14 +183,8 @@ export default function ResultNoticesPage() {
                 className="group flex items-center justify-between gap-4 rounded-2xl border border-gray-200 bg-white px-5 py-4 shadow-sm transition hover:border-blue-300 hover:shadow-md"
               >
                 <div className="min-w-0">
-                  <span
-                    className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${
-                      notice.noticeType === 'RESULT'
-                        ? 'bg-indigo-50 text-indigo-700'
-                        : 'bg-gray-100 text-gray-600'
-                    }`}
-                  >
-                    {notice.noticeType === 'RESULT' ? '선발 결과' : '안내'}
+                  <span className="inline-block rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700">
+                    선발 결과
                   </span>
                   <p className="mt-1.5 line-clamp-2 break-keep text-base font-semibold text-gray-900 group-hover:text-blue-700">
                     {notice.title}
