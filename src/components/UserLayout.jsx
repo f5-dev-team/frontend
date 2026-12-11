@@ -17,6 +17,7 @@ const memberLinks = [
   { to: '/results', label: '추천 결과' },
   { to: '/calendar', label: '마감 캘린더' },
   { to: '/bookmarks', label: '내 공고 관리', match: ['/bookmarks', '/hidden'] },
+  { to: '/result-notices', label: '선발결과 안내' },
 ];
 
 // 사용자 화면 공통 배경: 위쪽에 옅은 하늘빛 + 아주 옅은 점무늬 (스크롤해도 고정)
