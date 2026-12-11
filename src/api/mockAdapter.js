@@ -396,6 +396,26 @@ const addResultNotification = (analysis) => {
   userNotifications.set(analysis.userId, list);
 };
 
+
+// API-021 예시 공고 (결과 안내·기타)
+const MOCK_NOTICES = [
+  ['65', 'RESULT', '효림장학재단 장학생 추가 선발 결과 안내', '2026-10-15'],
+  ['71', 'RESULT', '(생활비) 2027학년도 미래인재육성재단 신규장학생 선발결과 안내', '2026-10-01'],
+  ['39', 'RESULT', '교내 성적우수장학금 2차 추가 선발 결과 및 유의사항', '2026-09-22'],
+  ['83', 'RESULT', '국가근로장학금 추가 선발 결과 안내', '2026-09-10'],
+  ['12', 'RESULT', '외부 장학재단 추천 대상자 발표', null],
+  ['23', 'OTHER', '장학금 수혜 내역 확인 방법 안내', '2026-11-02'],
+  ['35', 'OTHER', '동계방학 국가근로 계속근로 여부 조사', '2026-10-28'],
+  ['86', 'OTHER', '국가장학금 계절학기 성적 포함 재심사 신청 안내', '2026-09-30'],
+].map(([scholarshipId, noticeType, title, publishedDate]) => ({
+  scholarshipId,
+  scholarshipVersion: 1,
+  title,
+  noticeType,
+  publishedDate,
+  sourceUrl: `https://www.gachon.ac.kr/kor/7986/subview.do?notice=${scholarshipId}`,
+}));
+
 const handlers = {
   // API-001
   register: ({ body }) => {
@@ -674,6 +694,22 @@ const handlers = {
     if (!run) throw notFound();
     return { data: run };
   },
+
+  // API-021: 결과 안내·기타 공고 (예시 데이터, 게시일 최신순·없는 글은 뒤로)
+  getScholarshipNotices: ({ query }) => {
+    if (!['RESULT', 'OTHER'].includes(query.noticeType)) {
+      throw invalid('noticeType', 'RESULT 또는 OTHER여야 합니다.');
+    }
+    const items = MOCK_NOTICES
+      .filter((notice) => notice.noticeType === query.noticeType)
+      .sort((a, b) => {
+        if (a.publishedDate === b.publishedDate) return Number(b.scholarshipId) - Number(a.scholarshipId);
+        if (!a.publishedDate) return 1;
+        if (!b.publishedDate) return -1;
+        return b.publishedDate.localeCompare(a.publishedDate);
+      });
+    return { data: paginate(items, query) };
+  },
 };
 
 // [메서드, 경로, 필요한 권한, 처리 함수]
@@ -689,6 +725,7 @@ const routes = [
   ['GET', '/scholarships/:id', 'USER', handlers.getScholarship],
   ['GET', '/scholarships/:id/documents/:id', 'USER', handlers.getDocument],
   ['GET', '/users/me/notifications', 'USER', handlers.getNotifications],
+  ['GET', '/scholarship-notices', 'USER', handlers.getScholarshipNotices],
   ['POST', '/admin/sessions', null, handlers.adminLogin],
   ['GET', '/admin/scholarships', 'ADMIN', handlers.getAdminScholarships],
   ['GET', '/admin/scholarships/:id', 'ADMIN', handlers.getAdminScholarship],

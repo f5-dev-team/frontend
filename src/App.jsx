@@ -13,6 +13,7 @@ import ResultsPage from './pages/user/ResultsPage';
 import NotificationsPage from './pages/user/NotificationsPage';
 import BookmarksPage from './pages/user/BookmarksPage';
 import HiddenPage from './pages/user/HiddenPage';
+import ResultNoticesPage from './pages/user/ResultNoticesPage';
 import CalendarPage from './pages/user/CalendarPage';
 
 import AdminLoginPage from './pages/admin/AdminLoginPage';
@@ -38,6 +39,7 @@ function App() {
             <Route path="/bookmarks" element={<BookmarksPage />} />
             <Route path="/hidden" element={<HiddenPage />} />
             <Route path="/calendar" element={<CalendarPage />} />
+            <Route path="/result-notices" element={<ResultNoticesPage />} />
           </Route>
         </Route>
 

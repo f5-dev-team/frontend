@@ -160,3 +160,8 @@ export const getTopRecommendations = (analysisId) =>
   api.get(
     `/analyses/${encodeURIComponent(analysisId)}/recommendations/top`
   ).then(unwrap);
+// API-021: 결과 안내·기타 공고 목록 조회 (noticeType = RESULT | OTHER, 게시일 최신순)
+export const getScholarshipNotices = ({ noticeType, page = 0, size = 20 }) =>
+  api.get('/scholarship-notices', {
+    params: { noticeType, page, size },
+  }).then(unwrap);
