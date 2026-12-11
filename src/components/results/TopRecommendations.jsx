@@ -110,7 +110,12 @@ export default function TopRecommendations({
                   {item.title}
                 </button>
 
-                {/* 판정 상태 및 마감일 */}
+                <p className="mt-2 text-xs text-gray-500">
+  게시일 {item.publishedDate
+    ? item.publishedDate.replace(/-/g, '.')
+    : '확인 필요'}
+</p>
+{/* 판정 상태 및 마감일 */}
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <Badge variant={eligibility.badge}>
                     {eligibility.label}

@@ -28,6 +28,10 @@ export const SORT_OPTIONS = [
     value: 'LATEST',
     label: '최신순',
   },
+  {
+    value: 'OLDEST',
+    label: '오래된순',
+  },
 ];
 
 const STATUS_ORDER = {
@@ -185,6 +189,19 @@ export const sortRecommendations = (
           deadlineTime(b.applicationEndAt) ||
         compareRecommended(a, b, scoreOf)
     );
+  }
+
+  if (sort === 'OLDEST') {
+    return list.sort((a, b) => {
+      const dateA = Date.parse(a.publishedDate);
+      const dateB = Date.parse(b.publishedDate);
+
+      const timeA = Number.isFinite(dateA) ? dateA : Infinity;
+      const timeB = Number.isFinite(dateB) ? dateB : Infinity;
+
+      return timeA - timeB ||
+        idOrder(a.scholarshipId) - idOrder(b.scholarshipId);
+    });
   }
 
   if (sort === 'LATEST') {

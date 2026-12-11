@@ -39,6 +39,7 @@ const CONDITION_TONE = {
 export default function ScholarshipModal({
   scholarshipId,
   item = null,
+  noticeOnly = false,
   onClose,
 }) {
   const [state, setState] = useState({
@@ -91,16 +92,16 @@ export default function ScholarshipModal({
 
   // sourceUrl 앞뒤 꺾쇠 제거
   const sourceUrl = normalizeSourceUrl(
-    scholarship?.sourceUrl
+    scholarship?.sourceUrl ?? item?.sourceUrl
   );
 
-  const requirements = item && scholarship
+  const requirements = !noticeOnly && item && scholarship
     ? getConditionStatuses(item, scholarship)
     : Array.isArray(scholarship?.requirements)
       ? scholarship.requirements
       : [];
 
-  const eligibility = item
+  const eligibility = !noticeOnly && item
     ? ELIGIBILITY[item.eligibilityStatus] ??
       ELIGIBILITY.NEEDS_REVIEW
     : null;
@@ -154,6 +155,15 @@ export default function ScholarshipModal({
           </div>
 
           <dl className="grid grid-cols-[88px_1fr] gap-y-2">
+  <dt className="font-semibold text-gray-500">
+    게시일
+  </dt>
+  <dd>
+    {(scholarship.publishedDate ?? item?.publishedDate)
+      ?.replace(/-/g, '.') ?? '확인 필요'}
+  </dd>
+            {!noticeOnly && (
+              <>
             <dt className="font-semibold text-gray-500">
               신청 기간
             </dt>
@@ -176,6 +186,9 @@ export default function ScholarshipModal({
               )}
             </dd>
 
+              </>
+            )}
+
             {scholarship.description && (
               <>
                 <dt className="font-semibold text-gray-500">
@@ -189,6 +202,7 @@ export default function ScholarshipModal({
             )}
           </dl>
 
+          {!noticeOnly && (
           <div>
             <p className="mb-2 font-semibold text-gray-900">
               지원 조건
@@ -260,6 +274,8 @@ export default function ScholarshipModal({
               </p>
             )}
           </div>
+
+          )}
 
           {/* 첨부파일 */}
           <div className="border-t border-gray-200 pt-4">

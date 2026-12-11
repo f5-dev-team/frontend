@@ -23,6 +23,7 @@ import ResultCard from '../../components/results/ResultCard';
 import EvidenceModal from '../../components/results/EvidenceModal';
 import TopRecommendations from '../../components/results/TopRecommendations';
 import ResultsHelp from '../../components/results/ResultsHelp';
+import ClassifiedNoticeList from '../../components/results/ClassifiedNoticeList';
 import ScholarshipActionButtons from '../../components/ScholarshipActionButtons';
 
 import { Button } from '../../components/ui';
@@ -60,6 +61,16 @@ import {
 } from '../../utils/recommendation';
 
 const POLL_MS = 700;
+
+const ENABLE_NOTICE_TABS =
+  import.meta.env.DEV ||
+  import.meta.env.VITE_ENABLE_NOTICE_TABS === 'true';
+
+const NOTICE_TABS = [
+  { value: 'RECRUITMENT', label: '모집 공고' },
+  { value: 'RESULT', label: '결과 안내 공고' },
+  { value: 'OTHER', label: '기타 공고' },
+];
 
 // 현재 로그인 세션의 분석 요청 정보 임시 보관
 const analysisCache = new Map();
@@ -325,6 +336,15 @@ function EmptyResults({
 }
 
 function ResultsPage() {
+  const [noticeTab, setNoticeTab] =
+    useState('RECRUITMENT');
+
+  const [classifiedDetail, setClassifiedDetail] =
+    useState(null);
+
+  const isRecruitment =
+    !ENABLE_NOTICE_TABS ||
+    noticeTab === 'RECRUITMENT';
   // PROFILE | QUEUED | RUNNING
   // NO_PROFILE | FAILED | ERROR | DONE
 
@@ -373,7 +393,14 @@ function ResultsPage() {
   // 북마크 및 숨기기 상태 관리
   const {
     filterVisibleItems,
+    hiddenItems,
   } = useScholarshipActions();
+
+  const hiddenRefreshKey = JSON.stringify(
+    hiddenItems
+      .map((item) => String(item.scholarshipId))
+      .sort()
+  );
 
   const runRef = useRef(0);
 
@@ -751,22 +778,75 @@ function ResultsPage() {
     items.length - activeItems.length;
 
   // 숨긴 공고를 제외한 판정 상태별 개수
-  const counts = activeItems.reduce(
-    (acc, item) => {
-      const status =
-        ELIGIBILITY[
-          item.eligibilityStatus
-        ]
-          ? item.eligibilityStatus
-          : 'NEEDS_REVIEW';
+  // API-007 기준 최신 판정 상태별 공고 개수
+  const [serverCounts, setServerCounts] = useState(null);
+  const [countsError, setCountsError] = useState(false);
+  const [countsRetry, setCountsRetry] = useState(0);
 
-      acc[status] =
-        (acc[status] ?? 0) + 1;
+  useEffect(() => {
+    let cancelled = false;
 
-      return acc;
-    },
-    {}
-  );
+    setServerCounts(null);
+    setCountsError(false);
+
+    if (!analysis?.analysisId ||
+        analysis?.status !== 'COMPLETED') {
+      return;
+    }
+
+    const statuses = [
+      'ELIGIBLE',
+      'NEEDS_REVIEW',
+      'INELIGIBLE',
+    ];
+
+    async function loadCounts() {
+      try {
+        const results = await Promise.all(
+          statuses.map(async (status) => {
+            const data = await getRecommendations(
+              analysis.analysisId,
+              {
+                eligibilityStatus: status,
+                page: 0,
+                size: 1,
+              }
+            );
+
+            if (!Number.isInteger(data?.totalElements) ||
+                data.totalElements < 0) {
+              throw new Error('Invalid count response');
+            }
+
+            return [status, data.totalElements];
+          })
+        );
+
+        if (!cancelled) {
+          setServerCounts(Object.fromEntries(results));
+        }
+      } catch {
+        if (!cancelled) {
+          setCountsError(true);
+        }
+      }
+    }
+
+    loadCounts();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    analysis?.analysisId,
+    analysis?.status,
+    userId,
+    accessToken,
+    hiddenRefreshKey,
+    countsRetry,
+  ]);
+
+  const counts = serverCounts ?? {};
 
   // 공고 상세로 조건 충족도 계산
   // 숨긴 공고를 복구할 때 기존 상세 정보 재사용
@@ -967,11 +1047,13 @@ function ResultsPage() {
           </h1>
 
           <p className="mt-1 text-sm text-gray-600">
-            내 학생 정보로 지원 자격을
-            판정한 결과예요.
+            {isRecruitment
+              ? '내 학생 정보로 지원 자격을 판정한 결과예요.'
+              : '장학금 관련 안내 공고를 확인할 수 있어요.'}
           </p>
         </div>
 
+        {isRecruitment && (
         <div className="flex flex-wrap gap-2">
           <Link to="/profile">
             <Button variant="outline">
@@ -992,7 +1074,50 @@ function ResultsPage() {
             다시 분석
           </Button>
         </div>
+        )}
       </div>
+
+      {ENABLE_NOTICE_TABS && (
+        <div
+          role="tablist"
+          aria-label="공고 분류"
+          className="mb-6 grid grid-cols-3 gap-2 rounded-2xl border border-gray-200 bg-white p-2"
+        >
+          {NOTICE_TABS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              role="tab"
+              aria-selected={noticeTab === option.value}
+              onClick={() => {
+                setNoticeTab(option.value);
+                setDetailId(null);
+                setEvidenceItem(null);
+                setClassifiedDetail(null);
+              }}
+              className={`rounded-xl px-2 py-3 text-sm font-bold transition-colors ${
+                noticeTab === option.value
+                  ? 'bg-blue-600 text-white'
+                  : 'text-gray-600 hover:bg-gray-100'
+              }`}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {!isRecruitment && (
+        <ClassifiedNoticeList
+          key={`${userId}-${noticeTab}`}
+          noticeType={noticeTab}
+          refreshKey={hiddenRefreshKey}
+          onOpenDetail={setClassifiedDetail}
+        />
+      )}
+
+      {isRecruitment && (
+        <>
 
       {/* 분석 진행 화면 */}
       {STEP_TEXT[step] && (
@@ -1087,7 +1212,7 @@ function ResultsPage() {
                 } ${ELIGIBILITY[status].card}`}
               >
                 <p className="text-3xl font-bold text-gray-900">
-                  {counts[status] ?? 0}
+                  {counts[status] ?? '—'}
                 </p>
 
                 <p className="mt-1 text-sm text-gray-600">
@@ -1096,6 +1221,20 @@ function ResultsPage() {
               </button>
             ))}
           </div>
+
+          {countsError && (
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <p className="text-sm text-red-600">
+                공고 개수를 불러오지 못했어요.
+              </p>
+              <Button
+                variant="outline"
+                onClick={() => setCountsRetry((value) => value + 1)}
+              >
+                다시 시도
+              </Button>
+            </div>
+          )}
 
           {/* 1·2·3순위 추천 */}
           {topError && (
@@ -1177,7 +1316,7 @@ function ResultsPage() {
                   {option.label}
 
                   {option.value !== 'ALL' &&
-                    ` ${counts[option.value] ?? 0}`}
+                    ` ${counts[option.value] ?? '—'}`}
                 </button>
               ))}
             </div>
@@ -1270,6 +1409,9 @@ function ResultsPage() {
         </>
       )}
 
+        </>
+      )}
+
       {/* 판정 근거 모달 */}
       <EvidenceModal
         item={evidenceItem}
@@ -1297,8 +1439,15 @@ function ResultsPage() {
         }
       />
 
+      <ScholarshipModal
+        scholarshipId={classifiedDetail?.scholarshipId}
+        item={classifiedDetail}
+        noticeOnly
+        onClose={() => setClassifiedDetail(null)}
+      />
+
       {/* 도움말 버튼 · 안내 */}
-      <ResultsHelp />
+      {isRecruitment && <ResultsHelp />}
     </main>
   );
 }
