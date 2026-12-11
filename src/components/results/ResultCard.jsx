@@ -200,6 +200,12 @@ export default function ResultCard({
           </h3>
 
           <p className="mt-1 text-sm text-gray-500">
+            게시일 {item.publishedDate
+              ? item.publishedDate.replace(/-/g, '.')
+              : '확인 필요'}
+          </p>
+
+          <p className="mt-1 text-sm text-gray-500">
             마감 {formatDate(item.applicationEndAt)}
             {item.applicationPeriodMessage &&
               ` · ${item.applicationPeriodMessage}`}

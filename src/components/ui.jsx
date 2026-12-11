@@ -97,38 +97,21 @@ export function Badge({
   ...props
 }) {
   const baseStyle =
-    'inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold';
+    'inline-flex h-6 shrink-0 items-center justify-center whitespace-nowrap rounded-full px-3 text-xs font-semibold leading-none';
 
   const variants = {
-    success:
-      'bg-green-100 text-green-700',
-
-    danger:
-      'bg-red-100 text-red-700',
-
-    warning:
-      'bg-yellow-100 text-yellow-800',
-
-    neutral:
-      'bg-gray-100 text-gray-700',
-
-    eligible:
-      '!rounded-md bg-blue-700 px-3 py-2 text-sm font-bold text-white',
-
-    ineligible:
-      '!rounded-md bg-orange-600 px-3 py-2 text-sm font-bold text-white',
-
-    uncertain:
-      '!rounded-md bg-gray-600 px-3 py-2 text-sm font-bold text-white',
+    success: 'bg-green-100 text-green-700',
+    danger: 'bg-red-100 text-red-700',
+    warning: 'bg-yellow-100 text-yellow-800',
+    neutral: 'bg-gray-100 text-gray-700',
+    eligible: 'bg-blue-700 text-white',
+    ineligible: 'bg-orange-600 text-white',
+    uncertain: 'bg-gray-600 text-white',
   };
 
   return (
     <span
-      className={`
-        ${baseStyle}
-        ${variants[variant] ?? variants.neutral}
-        ${className}
-      `}
+      className={`${baseStyle} ${variants[variant] ?? variants.neutral} ${className}`}
       {...props}
     >
       {children}
