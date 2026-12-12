@@ -26,7 +26,7 @@ export default function ClassifiedNoticeList({
 
   const title =
     noticeType === 'RESULT'
-      ? '결과 안내 공고'
+      ? '선발결과 안내'
       : '기타 공고';
 
   useEffect(() => {

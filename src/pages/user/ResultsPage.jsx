@@ -14,7 +14,7 @@ import {
   useState,
 } from 'react';
 
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 
 import Card from '../../components/Card';
 import Alert from '../../components/Alert';
@@ -62,13 +62,12 @@ import {
 
 const POLL_MS = 700;
 
-const ENABLE_NOTICE_TABS =
-  import.meta.env.DEV ||
-  import.meta.env.VITE_ENABLE_NOTICE_TABS === 'true';
+// 모집 / 선발결과 안내 / 기타 공고 탭 (예전 상단 '선발결과 안내' 메뉴를 여기로 통합)
+const ENABLE_NOTICE_TABS = true;
 
 const NOTICE_TABS = [
   { value: 'RECRUITMENT', label: '모집 공고' },
-  { value: 'RESULT', label: '결과 안내 공고' },
+  { value: 'RESULT', label: '선발결과 안내' },
   { value: 'OTHER', label: '기타 공고' },
 ];
 
@@ -336,8 +335,14 @@ function EmptyResults({
 }
 
 function ResultsPage() {
+  // /results?tab=RESULT 처럼 들어오면 해당 탭부터 연다 (예전 /result-notices 주소 포함)
+  const [searchParams] = useSearchParams();
   const [noticeTab, setNoticeTab] =
-    useState('RECRUITMENT');
+    useState(() =>
+      NOTICE_TABS.some((tab) => tab.value === searchParams.get('tab'))
+        ? searchParams.get('tab')
+        : 'RECRUITMENT'
+    );
 
   const [classifiedDetail, setClassifiedDetail] =
     useState(null);
