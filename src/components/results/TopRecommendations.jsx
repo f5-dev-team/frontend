@@ -7,7 +7,6 @@ import ScholarshipActionButtons from '../ScholarshipActionButtons';
 
 import {
   ELIGIBILITY,
-  getDday,
 } from '../../utils/scholarship';
 
 // 순위별 강조 색상
@@ -71,8 +70,10 @@ export default function TopRecommendations({
             ELIGIBILITY.NEEDS_REVIEW;
 
           const dday =
-            item.applicationPeriodStatus === 'OPEN'
-              ? getDday(item.applicationEndAt)
+            Number.isInteger(item.dDay) && item.dDay >= 0
+              ? item.dDay === 0
+                ? 'D-day'
+                : `D-${item.dDay}`
               : null;
 
           return (
