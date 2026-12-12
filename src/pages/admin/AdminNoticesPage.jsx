@@ -164,7 +164,7 @@ function AdminNoticesPage() {
               <th className="whitespace-nowrap px-4 py-3 font-semibold">AI 처리</th>
               <th className="whitespace-nowrap px-4 py-3 font-semibold">마감 일시</th>
               <th className="whitespace-nowrap px-4 py-3 font-semibold">수집일</th>
-              <th className="px-4 py-3 font-semibold text-right">관리</th>
+              <th className="whitespace-nowrap px-4 py-3 font-semibold text-right">관리</th>
             </tr>
           </thead>
           <tbody>
@@ -180,17 +180,17 @@ function AdminNoticesPage() {
                     className="border-b border-gray-100 last:border-0 hover:bg-gray-50"
                   >
                     <td className="break-keep px-4 py-3 font-medium text-gray-900">{notice.title}</td>
-                    <td className="px-4 py-3">
+                    <td className="whitespace-nowrap px-4 py-3">
                       <Badge variant={meta.badge}>{meta.label}</Badge>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="whitespace-nowrap px-4 py-3">
                       <Badge variant={processing.badge}>{processing.label}</Badge>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-gray-600">
                       {formatDateTime(notice.applicationEndAt)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-gray-600">{formatDate(notice.collectedAt)}</td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="whitespace-nowrap px-4 py-3 text-right">
                       <Link
                         to={`/admin/notices/${notice.scholarshipId}`}
                         className="font-semibold text-blue-600 hover:underline"
