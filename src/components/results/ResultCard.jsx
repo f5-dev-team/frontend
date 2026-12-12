@@ -11,7 +11,6 @@ import { formatDate } from '../../utils/format';
 import {
   ELIGIBILITY,
   PERIOD,
-  getDday,
   normalizeSourceUrl,
 } from '../../utils/scholarship';
 
@@ -122,8 +121,10 @@ export default function ResultCard({
     PERIOD.UNKNOWN;
 
   const dday =
-    item.applicationPeriodStatus === 'OPEN'
-      ? getDday(item.applicationEndAt)
+    Number.isInteger(item.dDay) && item.dDay >= 0
+      ? item.dDay === 0
+        ? 'D-day'
+        : `D-${item.dDay}`
       : null;
 
   const unmetConditions = toArray(
