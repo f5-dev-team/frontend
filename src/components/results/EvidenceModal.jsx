@@ -295,6 +295,41 @@ function ConditionSections({
   );
 }
 
+// AI 의견: 이유는 문장으로, 근거는 원문 인용(quote)만 목록으로. 근거가 없으면 근거 칸을 숨긴다.
+function AiOpinion({ opinion }) {
+  const reason = [opinion.reason, opinion.summary, opinion.message]
+    .find((value) => typeof value === 'string' && value.trim());
+
+  const quotes = toArray(opinion.evidence)
+    .map((entry) => (typeof entry === 'string' ? entry : entry?.quote))
+    .filter((quote) => typeof quote === 'string' && quote.trim());
+
+  if (!reason && quotes.length === 0) return null;
+
+  return (
+    <div className="mt-2 rounded bg-white/70 p-2 text-xs">
+      <p className="font-semibold">AI 의견</p>
+
+      {reason && (
+        <p className="mt-1 break-words">{reason}</p>
+      )}
+
+      {quotes.length > 0 && (
+        <div className="mt-2">
+          <p className="font-semibold">근거</p>
+          <ul className="mt-1 list-disc space-y-1 pl-4">
+            {quotes.map((quote, index) => (
+              <li key={index} className="break-words">
+                "{quote}"
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // API-008 판정 근거 조회
 function ApiConditionGroup({ title, conditions, preferred, aiOpinions }) {
   return (
@@ -371,20 +406,7 @@ function ApiConditionGroup({ title, conditions, preferred, aiOpinions }) {
               )}
 
               {opinion && typeof opinion === 'object' && (
-                <div className="mt-2 rounded bg-white/70 p-2 text-xs">
-                  <p className="font-semibold">AI 의견</p>
-                  {Object.entries(opinion).map(([key, value]) => (
-                    value != null && (
-                      <p key={key} className="mt-1 break-words">
-                        {key}: {
-                          typeof value === 'object'
-                            ? JSON.stringify(value)
-                            : String(value)
-                        }
-                      </p>
-                    )
-                  ))}
-                </div>
+                <AiOpinion opinion={opinion} />
               )}
             </div>
           );
@@ -508,47 +530,12 @@ function Evidence({
         />
       )}
 
-      {state.data.message && (
-        <p className="text-xs text-gray-500">
-          {state.data.message}
-        </p>
-      )}
-
       {state.data.evidenceStatus === 'PARTIAL' && (
               <Alert
                 type="info"
                 message="일부 판정 근거만 확인할 수 있습니다. 자세한 내용은 공고 원문을 확인해 주세요."
               />
             )}
-
-            {Array.isArray(state.data.requiredConditions) &&
-        Array.isArray(state.data.preferredConditions) ? (
-        <div className="space-y-4">
-          <ApiConditionGroup
-            title="필수 조건"
-            conditions={state.data.requiredConditions}
-            aiOpinions={state.data.aiOpinions}
-          />
-
-          <ApiConditionGroup
-            title="우대 조건"
-            conditions={state.data.preferredConditions}
-            preferred
-            aiOpinions={state.data.aiOpinions}
-          />
-        </div>
-      ) : (
-        <Alert
-          type="info"
-          message="필수·우대 조건 구분 정보를 불러올 수 없습니다."
-        />
-      )}
-
-      {state.data.message && (
-        <p className="text-xs text-gray-500">
-          {state.data.message}
-        </p>
-      )}
 
       {state.data.evidenceStatus ===
               'UNAVAILABLE' && (
