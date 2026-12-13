@@ -8,6 +8,7 @@ import ScholarshipActionButtons from '../ScholarshipActionButtons';
 import {
   ELIGIBILITY,
 } from '../../utils/scholarship';
+import { hasAiOpinion } from '../../utils/recommendation';
 
 // 순위별 강조 색상
 const RANK_STYLES = {
@@ -126,6 +127,15 @@ export default function TopRecommendations({
                     <span className="text-xs font-semibold text-gray-500">
                       {dday}
                     </span>
+                  )}
+
+                  {hasAiOpinion(item) && (
+                    <Badge
+                      variant="ai"
+                      title="AI가 공고 원문을 읽고 남긴 의견이 있어요. 판정 근거 보기에서 확인할 수 있어요."
+                    >
+                      AI 의견
+                    </Badge>
                   )}
                 </div>
 

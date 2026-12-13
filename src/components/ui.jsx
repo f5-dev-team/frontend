@@ -107,6 +107,7 @@ export function Badge({
     eligible: 'bg-blue-700 text-white',
     ineligible: 'bg-orange-600 text-white',
     uncertain: 'bg-gray-600 text-white',
+    ai: 'bg-violet-100 text-violet-700 ring-1 ring-inset ring-violet-200',
   };
 
   return (

@@ -16,6 +16,7 @@ import {
 
 import {
   getConditionStatuses,
+  hasAiOpinion,
   isUnstructured,
 } from '../../utils/recommendation';
 
@@ -192,6 +193,15 @@ export default function ResultCard({
             {dday && (
               <Badge variant="warning">
                 {dday}
+              </Badge>
+            )}
+
+            {hasAiOpinion(item) && (
+              <Badge
+                variant="ai"
+                title="AI가 공고 원문을 읽고 남긴 의견이 있어요. 판정 근거 보기에서 확인할 수 있어요."
+              >
+                AI 의견
               </Badge>
             )}
           </div>

@@ -233,3 +233,17 @@ export const pickTopRecommendations = (
     'RECOMMENDED',
     scoreOf
   ).slice(0, count);
+
+// 추천 목록 카드의 미충족·확인 필요 조건 중 AI 의견(이유 또는 근거 인용)이 붙은 조건이 있는지
+export const hasAiOpinion = (item) =>
+  [...toArray(item?.unmetConditions), ...toArray(item?.unresolvedConditions)].some(
+    (condition) => {
+      const opinion = condition?.aiOpinion;
+      if (!opinion || typeof opinion !== 'object') return false;
+      if (typeof opinion.reason === 'string' && opinion.reason.trim()) return true;
+      return toArray(opinion.evidence).some((entry) => {
+        const quote = typeof entry === 'string' ? entry : entry?.quote;
+        return typeof quote === 'string' && quote.trim();
+      });
+    }
+  );
