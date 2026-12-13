@@ -267,18 +267,6 @@ function EmptyResults({
         0
       );
 
-  const failedCount =
-    exclusions
-      .filter(
-        (item) =>
-          item.reason ===
-          'PROCESSING_FAILED'
-      )
-      .reduce(
-        (sum, item) =>
-          sum + Number(item.count ?? 0),
-        0
-      );
 
   const expiredCount =
     exclusions
@@ -311,12 +299,6 @@ function EmptyResults({
         </p>
       )}
 
-      {failedCount > 0 && (
-        <p className="mt-2 text-sm text-gray-600">
-          {failedCount}개의 공고는
-          공고 분석에 실패하여 제외되었어요.
-        </p>
-      )}
 
       {expiredCount > 0 && (
         <p className="mt-2 text-sm text-gray-600">
@@ -1039,6 +1021,8 @@ function ResultsPage() {
 
   const exclusions = toArray(
     analysis?.exclusions
+  ).filter(
+    (item) => item.reason !== 'PROCESSING_FAILED'
   );
 
   return (
