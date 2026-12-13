@@ -2,7 +2,10 @@
 
 import { Link } from 'react-router-dom';
 
-import { getReasonMessage } from '../../utils/scholarship';
+import {
+  getConditionTitle,
+  getReasonMessage,
+} from '../../utils/scholarship';
 
 import { isUnstructured } from '../../utils/recommendation';
 
@@ -48,8 +51,7 @@ export default function ConditionRow({
       )}
 
       <p className="font-semibold">
-        {condition.expectedDescription ||
-          '지원 자격조건 확인 필요'}
+        {getConditionTitle(condition)}
       </p>
 
       {!requiresNoticeReview && (

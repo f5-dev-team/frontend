@@ -13,6 +13,7 @@ import { getErrorMessage } from '../../utils/format';
 
 import {
   ELIGIBILITY,
+  REASON_TITLES,
   normalizeSourceUrl,
 } from '../../utils/scholarship';
 
@@ -102,6 +103,7 @@ function mergeConditions(
       required,
       status: getResultStatus(condition),
       description:
+        REASON_TITLES[condition.reasonCode] ||
         condition.expectedDescription ||
         existing?.description ||
         evidence?.quote ||
@@ -372,7 +374,8 @@ function ApiConditionGroup({ title, conditions, preferred, aiOpinions }) {
               </p>
 
               <p className="mt-1 break-words font-semibold">
-                {condition.expectedDescription ||
+                {REASON_TITLES[condition.reasonCode] ||
+                  condition.expectedDescription ||
                   condition.message ||
                   '세부 조건 확인 필요'}
               </p>

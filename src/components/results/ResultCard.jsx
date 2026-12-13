@@ -72,14 +72,25 @@ function UnstructuredAccordion({ conditions }) {
     return null;
   }
 
+  // '자동으로 읽지 못함' 안내는 실제 조건이 아니라서 개수에서 뺀다
+  // (조건 막대의 'N개 남았어요'와 숫자를 맞추기 위해)
+  const count = conditions.filter(
+    (condition) =>
+      condition.reasonCode !== 'REQUIREMENTS_INCOMPLETE'
+  ).length;
+
   return (
     <details className="group mt-3 rounded-lg border border-gray-200 bg-gray-50">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2.5 text-sm font-semibold text-gray-700 [&::-webkit-details-marker]:hidden">
         <span>
-          직접 확인할 조건 {conditions.length}개
-          <span className="ml-1 font-normal text-gray-500">
-            (공고 문장으로만 적힌 조건)
-          </span>
+          {count > 0
+            ? `직접 확인할 조건 ${count}개`
+            : '공고 원문 확인 필요'}
+          {count > 0 && (
+            <span className="ml-1 font-normal text-gray-500">
+              (공고 문장으로만 적힌 조건)
+            </span>
+          )}
         </span>
 
         <span

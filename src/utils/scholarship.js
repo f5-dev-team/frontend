@@ -54,13 +54,28 @@ export const REASON_MESSAGES = {
   UNSUPPORTED_RULE:
     '공고의 자격조건을 확인해 주세요.',
 
+  // 첨부(그림 PDF 등)를 못 읽었거나 조건 일부를 못 뽑은 경우
   REQUIREMENTS_INCOMPLETE:
-    '공고 원문의 비정형 자격조건 추가 확인이 필요합니다.',
+    '일부 첨부나 조건을 자동으로 읽지 못했습니다. 공고 원문을 확인해 주세요.',
 
   // 기존 Mock API 호환
   AMBIGUOUS_CONDITION:
     '공고의 자격조건을 확인해 주세요.',
 };
+
+// 판정 사유별 조건 제목 (서버 제목이 너무 일반적일 때 대신 씀)
+export const REASON_TITLES = {
+  REQUIREMENTS_INCOMPLETE: '자동으로 읽지 못한 조건이 있어요',
+};
+
+// 조건 제목 반환
+export const getConditionTitle = (
+  condition,
+  fallback = '지원 자격조건 확인 필요'
+) =>
+  REASON_TITLES[condition?.reasonCode] ||
+  condition?.expectedDescription ||
+  fallback;
 
 // 판정 사유에 따른 안내 문구 반환
 export const getReasonMessage = (condition) => {
