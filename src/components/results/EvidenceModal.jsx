@@ -298,6 +298,58 @@ function ConditionSections({
 }
 
 // AI 의견: 이유는 문장으로, 근거는 원문 인용(quote)만 목록으로. 근거가 없으면 근거 칸을 숨긴다.
+function hasAiOpinion(opinion) {
+  if (typeof opinion === 'string') {
+    return Boolean(opinion.trim());
+  }
+
+  if (!opinion || typeof opinion !== 'object') {
+    return false;
+  }
+
+  const hasReason = [
+    opinion.reason,
+    opinion.summary,
+    opinion.message,
+  ].some(
+    (value) => typeof value === 'string' && value.trim()
+  );
+
+  const hasQuote = toArray(opinion.evidence).some((entry) => {
+    const quote =
+      typeof entry === 'string' ? entry : entry?.quote;
+
+    return typeof quote === 'string' && Boolean(quote.trim());
+  });
+
+  return hasReason || hasQuote;
+}
+
+function isGenericReviewMessage(message) {
+  if (typeof message !== 'string') return false;
+
+  return [
+    '공고 원문에서 조건을 직접 확인해 주세요.',
+    '공고 원문에서 조건을 확인해 주세요.',
+    '공고의 자격조건을 확인해 주세요.',
+  ].includes(message.trim());
+}
+
+function cleanReviewMessage(message, opinion) {
+  if (!hasAiOpinion(opinion) || typeof message !== 'string') {
+    return message;
+  }
+
+  const sentences = message.split(/(?<=[.!?])\s+/);
+  const remaining = sentences.filter(
+    (sentence) => !isGenericReviewMessage(sentence)
+  );
+
+  return remaining.length === sentences.length
+    ? message
+    : remaining.join(' ').trim();
+}
+
 function AiOpinion({ opinion }) {
   const reason = [opinion.reason, opinion.summary, opinion.message]
     .find((value) => typeof value === 'string' && value.trim());
@@ -358,6 +410,13 @@ function ApiConditionGroup({ title, conditions, preferred, aiOpinions }) {
           const opinion =
             aiOpinions?.[String(condition.conditionId)];
 
+          const hasOpinion = hasAiOpinion(opinion);
+
+          const displayMessage = cleanReviewMessage(condition.message, opinion);
+          const showMessage =
+            Boolean(displayMessage) &&
+            displayMessage !== condition.expectedDescription;
+
           return (
             <div
               key={`${condition.conditionId ?? 'condition'}-${index}`}
@@ -396,13 +455,13 @@ function ApiConditionGroup({ title, conditions, preferred, aiOpinions }) {
                 </p>
               )}
 
-              {condition.message && (
+              {showMessage && (
                 <p className="mt-1 text-xs">
-                  {condition.message}
+                  {displayMessage}
                 </p>
               )}
 
-              {typeof opinion === 'string' && (
+              {hasOpinion && typeof opinion === 'string' && (
                 <p className="mt-2 text-xs">
                   AI 의견: {opinion}
                 </p>
@@ -463,19 +522,32 @@ function Evidence({
   const items = toArray(state.data?.items);
   const documents = toArray(state.data?.documents);
 
+  const getOpinion = (conditionId) =>
+    conditionId == null
+      ? undefined
+      : state.data?.aiOpinions?.[String(conditionId)];
+
+  const cleanCondition = (condition) => ({
+    ...condition,
+    explanation: cleanReviewMessage(
+      condition.explanation,
+      getOpinion(condition.conditionId)
+    ),
+  });
+
   const requiredConditions = mergeConditions(
     conditions,
     toArray(state.data?.requiredConditions),
     items,
     true
-  );
+  ).map(cleanCondition);
 
   const preferredConditions = mergeConditions(
     conditions,
     toArray(state.data?.preferredConditions),
     items,
     false
-  );
+  ).map(cleanCondition);
 
   const sourceUrl = normalizeSourceUrl(
     state.data?.sourceUrl
@@ -491,9 +563,22 @@ function Evidence({
       )}
 
       <section className="space-y-3 border-t border-gray-200 pt-4">
-        <h4 className="text-sm font-bold text-gray-900">
-          판정 근거
-        </h4>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h4 className="text-sm font-bold text-gray-900">
+            판정 근거
+          </h4>
+
+          {sourceUrl && (
+            <a
+              href={sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-sm font-semibold text-blue-600 hover:underline"
+            >
+              공고 원문 확인 →
+            </a>
+          )}
+        </div>
 
         {state.error && (
           <Alert
@@ -561,6 +646,10 @@ function Evidence({
               </div>
             ) : (
               items.map((item, index) => {
+                const displayExplanation = cleanReviewMessage(
+                  item.explanation,
+                  getOpinion(item.conditionId)
+                );
                 const itemSourceUrl =
                   normalizeSourceUrl(item.sourceUrl) ||
                   sourceUrl;
@@ -608,9 +697,9 @@ function Evidence({
                       </p>
                     )}
 
-                    {item.explanation && (
+                    {displayExplanation && (
                       <p className="mt-2 text-xs leading-relaxed text-gray-600">
-                        {item.explanation}
+                        {displayExplanation}
                       </p>
                     )}
 
@@ -626,7 +715,7 @@ function Evidence({
                       />
                     )}
 
-                    {itemSourceUrl && (
+                    {itemSourceUrl && itemSourceUrl !== sourceUrl && (
                       <a
                         href={itemSourceUrl}
                         target="_blank"
@@ -661,16 +750,7 @@ function Evidence({
               </div>
             )}
 
-            {sourceUrl && (
-              <a
-                href={sourceUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-block text-sm font-semibold text-blue-600 hover:underline"
-              >
-                공고 원문 확인 →
-              </a>
-            )}
+
           </>
         )}
       </section>
@@ -725,6 +805,10 @@ export default function EvidenceModal({
               />
             </div>
           </div>
+
+          <p className="rounded-lg bg-gray-50 px-3 py-2.5 text-xs leading-relaxed text-gray-600">
+            AI 의견과 판정 결과는 참고용이며, 최종 판단은 공고 원문을 기준으로 확인해 주세요.
+          </p>
 
           <Evidence
             key={`${analysisId}-${item.scholarshipId}`}
